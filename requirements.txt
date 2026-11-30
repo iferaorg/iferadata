@@ -16,4 +16,4 @@ holidays==0.107
 readerwriterlock==1.0.10
 rich==15.0.0
 tensordict==0.15.6
-httpx==0.28.1
+httpx==0.29.0
