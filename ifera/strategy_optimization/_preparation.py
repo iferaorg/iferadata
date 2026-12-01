@@ -14,8 +14,12 @@ from ._data import MarketData, StrategyData
 from ._evaluation import OptimizationMode, StrategyTensors
 from ._events import event_flags, load_event_dates
 from ._features import FeatureSpec, build_features
+from ._gex import gex_features
 
 _LEG_NAMES = ("short_call", "short_put", "long_call", "long_put")
+_QUOTE_KEYS = ("datetime", "direction", "right", "strike")
+_INVALID_QUOTE_MESSAGE = "Option quotes require finite nonnegative bid/ask/mid prices"
+_DUPLICATE_QUOTE_MESSAGE = "Duplicate option leg quotes at a minute"
 
 
 @dataclass(frozen=True)
@@ -26,6 +30,15 @@ class PreparedStrategy:
     features: tuple[FeatureSpec, ...]
     tensors: StrategyTensors
     exits: pl.DataFrame
+
+
+@dataclass(frozen=True)
+class _PreparedCombinationQuotes:
+    """Complete per-trade marks and validation errors deferred to their trade."""
+
+    frames: dict[tuple[object, ...], pl.DataFrame]
+    errors: dict[int, str]
+    empty: pl.DataFrame
 
 
 def validate_slippage(value: float) -> float:
@@ -131,25 +144,22 @@ def _underlying_history(
     return minute, daily
 
 
-def _combination_quotes(quotes: pl.DataFrame, leg_count: int) -> pl.DataFrame:
-    """Aggregate a simultaneous complete set of legs into signed position marks."""
-    invalid = quotes.select(
-        pl.any_horizontal(
-            *[
-                pl.col(name).is_null() | ~pl.col(name).is_finite() | (pl.col(name) < 0)
-                for name in ("bid", "ask", "mid")
-            ],
-            pl.col("bid") > pl.col("ask"),
-        ).any()
-    ).item()
-    if invalid:
-        raise ValueError("Option quotes require finite nonnegative bid/ask/mid prices")
-    keys = ["datetime", "direction", "right", "strike"]
-    if quotes.unique(subset=keys).height != quotes.height:
-        raise ValueError("Duplicate option leg quotes at a minute")
+def _invalid_quote_prices() -> pl.Expr:
+    """Share the existing bid/ask/mid validation between eager and bulk marks."""
+    return pl.any_horizontal(
+        *[
+            pl.col(name).is_null() | ~pl.col(name).is_finite() | (pl.col(name) < 0)
+            for name in ("bid", "ask", "mid")
+        ],
+        pl.col("bid") > pl.col("ask"),
+    )
+
+
+def _combination_expressions() -> list[pl.Expr]:
+    """Build identical signed marks and delta sums for either grouping scope."""
     long = pl.col("direction") == "long"
     sign = pl.when(long).then(1.0).otherwise(-1.0)
-    frame = quotes.group_by("datetime").agg(
+    return [
         pl.len().alias("leg_count"),
         (sign * pl.col("mid")).sum().alias("combo_mid"),
         pl.when(long)
@@ -173,13 +183,94 @@ def _combination_quotes(quotes: pl.DataFrame, leg_count: int) -> pl.DataFrame:
             .alias(f"{leg}_delta")
             for leg in _LEG_NAMES
         ],
-    )
+    ]
+
+
+def _combination_quotes(quotes: pl.DataFrame, leg_count: int) -> pl.DataFrame:
+    """Aggregate a simultaneous complete set of legs into signed position marks."""
+    if quotes.select(_invalid_quote_prices().any()).item():
+        raise ValueError(_INVALID_QUOTE_MESSAGE)
+    if quotes.unique(subset=_QUOTE_KEYS).height != quotes.height:
+        raise ValueError(_DUPLICATE_QUOTE_MESSAGE)
+    frame = quotes.group_by("datetime").agg(*_combination_expressions())
     return (
         frame.filter(pl.col("leg_count") == leg_count)
         .drop("leg_count")
         .with_columns(
             (pl.col("combo_ask") - pl.col("combo_bid")).alias("position_bid_ask_spread")
         )
+    )
+
+
+def _prepare_combination_quotes(
+    data: StrategyData, quotes: pl.DataFrame
+) -> _PreparedCombinationQuotes | None:
+    """Prepare all selected trades once, preserving per-trade error ordering.
+
+    Noncanonical key dtypes and malformed quote schemas retain the existing
+    per-trade path, which reports their errors only when that trade is reached.
+    Price/duplicate errors are recorded, never raised ahead of an earlier trade.
+    """
+    if (
+        "trade_index" not in quotes.columns
+        or quotes.schema["trade_index"] != data.trades.schema["trade_index"]
+    ):
+        return None
+    counts = (
+        data.trades.select("trade_index")
+        .join(
+            data.legs.group_by("trade_index").len(name="__expected_legs"),
+            on="trade_index",
+            how="left",
+            validate="1:1",
+        )
+        .with_columns(pl.col("__expected_legs").fill_null(0))
+    )
+    try:
+        selected = quotes.select(
+            "trade_index", *_QUOTE_KEYS, "bid", "ask", "mid", "delta"
+        ).join(
+            counts.select("trade_index"),
+            on="trade_index",
+            how="semi",
+            maintain_order="left",
+        )
+        flags = (
+            selected.with_columns(
+                _invalid_quote_prices().alias("__invalid"),
+                pl.struct("trade_index", *_QUOTE_KEYS)
+                .is_duplicated()
+                .alias("__duplicate"),
+            )
+            .group_by("trade_index")
+            .agg(pl.col("__invalid").any(), pl.col("__duplicate").any())
+        )
+        errors = {
+            row["trade_index"]: (
+                _INVALID_QUOTE_MESSAGE if row["__invalid"] else _DUPLICATE_QUOTE_MESSAGE
+            )
+            for row in flags.iter_rows(named=True)
+            if row["__invalid"] or row["__duplicate"]
+        }
+        frames = (
+            selected.group_by("trade_index", "datetime")
+            .agg(*_combination_expressions())
+            .join(counts, on="trade_index", how="left", validate="m:1")
+            .filter(pl.col("leg_count") == pl.col("__expected_legs"))
+            .drop("leg_count", "__expected_legs")
+            .with_columns(
+                (pl.col("combo_ask") - pl.col("combo_bid")).alias(
+                    "position_bid_ask_spread"
+                )
+            )
+        )
+    except pl.exceptions.PolarsError:
+        # Existing per-trade validation retains its own schema errors and order.
+        return None
+    return _PreparedCombinationQuotes(
+        frames.partition_by("trade_index", as_dict=True, include_key=False),
+        errors,
+        frames.head(0).drop("trade_index"),
     )
 
 
@@ -219,6 +310,8 @@ def _trade_observations(
     mode: OptimizationMode,
     slippage: float,
     needs_quotes: bool,
+    *,
+    combinations: _PreparedCombinationQuotes | None = None,
 ) -> pl.DataFrame:
     """Join exact-minute quotes; never fill a quote from a later observation."""
     stamps = _timestamps(
@@ -229,10 +322,23 @@ def _trade_observations(
     )
     if frame["price"].null_count():
         raise ValueError(f"Missing underlying minute for trade {trade['trade_index']}")
-    quotes = market.options.filter(pl.col("trade_index") == trade["trade_index"])
+    quotes = (
+        market.options.filter(pl.col("trade_index") == trade["trade_index"])
+        if combinations is None
+        else market.options
+    )
     if mode != OptimizationMode.ENTRY_FILTER or needs_quotes:
+        if combinations is None:
+            combination = _combination_quotes(quotes, legs.height)
+        else:
+            error = combinations.errors.get(trade["trade_index"])
+            if error is not None:
+                raise ValueError(error)
+            combination = combinations.frames.get(
+                (trade["trade_index"],), combinations.empty
+            )
         frame = frame.join(
-            _combination_quotes(quotes, legs.height),
+            combination,
             on="datetime",
             how="left",
             validate="1:1",
@@ -302,12 +408,41 @@ def _ignored_features(
     )
 
 
+def _gex_observations(
+    data: StrategyData, market: MarketData, mode: OptimizationMode
+) -> pl.DataFrame:
+    """Select only actual trade-minute spots, excluding indicator lookback rows."""
+    windows = data.trades.select(
+        "symbol",
+        pl.col("opened").dt.date().alias("date"),
+        pl.col("opened").dt.truncate("1m").alias("entry"),
+        "closed",
+    )
+    observations = (
+        market.underlying.with_columns(pl.col("datetime").dt.date().alias("date"))
+        .join(windows, on=["symbol", "date"], how="inner", validate="m:1")
+        .filter(
+            (pl.col("datetime") == pl.col("entry"))
+            | (
+                (pl.col("datetime") > pl.col("entry"))
+                & (pl.col("datetime") < pl.col("closed"))
+                & pl.lit(mode != OptimizationMode.ENTRY_FILTER)
+            )
+        )
+    )
+    return observations.select(
+        "symbol", "datetime", pl.col("price").alias("underlying_price")
+    )
+
+
 def prepare_strategy(
     data: StrategyData,
     market: MarketData,
     features: tuple[FeatureSpec, ...],
     mode: OptimizationMode | str,
     exit_slippage: float = 0.0,
+    *,
+    feature_device: torch.device | str | None = None,
 ) -> PreparedStrategy:
     """Precompute every feature and attainable exit before running evolution.
 
@@ -344,6 +479,17 @@ def prepare_strategy(
             },
         }
     )
+    gex_specs = tuple(feature for feature in features if feature.needs_gex)
+    gex_columns = (
+        gex_features(
+            market.gex,
+            _gex_observations(data, market, selected_mode),
+            gex_specs,
+            device=feature_device,
+        )
+        if gex_specs
+        else None
+    )
     history = {
         symbol: _underlying_history(
             market,
@@ -356,15 +502,47 @@ def prepare_strategy(
         )
         for symbol in data.trades["symbol"].unique().to_list()
     }
+    if gex_columns is not None:
+        history = {
+            symbol: (
+                minute.join(
+                    gex_columns,
+                    on=["symbol", "datetime"],
+                    how="left",
+                    validate="1:1",
+                ),
+                daily,
+            )
+            for symbol, (minute, daily) in history.items()
+        }
     needs_quotes = any(
         feature.template in ("leg_delta", "position_bid_ask_spread")
         for feature in features
     )
+    combinations = (
+        _prepare_combination_quotes(data, market.options)
+        if selected_mode != OptimizationMode.ENTRY_FILTER or needs_quotes
+        else None
+    )
+    minute_sessions = {
+        symbol: minute.partition_by("date", as_dict=True)
+        for symbol, (minute, _daily) in history.items()
+    }
     for trade in data.trades.iter_rows(named=True):
-        minute, daily = history[trade["symbol"]]
+        full_minute, daily = history[trade["symbol"]]
+        minute = minute_sessions[trade["symbol"]].get((trade["opened"].date(),))
+        if minute is None:
+            minute = full_minute.head(0)
         legs = data.legs.filter(pl.col("trade_index") == trade["trade_index"])
         observations = _trade_observations(
-            trade, legs, market, minute, selected_mode, slippage, needs_quotes
+            trade,
+            legs,
+            market,
+            minute,
+            selected_mode,
+            slippage,
+            needs_quotes,
+            combinations=combinations,
         )
         if event_features:
             observations = observations.join(

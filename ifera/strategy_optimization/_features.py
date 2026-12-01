@@ -20,8 +20,10 @@ from ._events import canonical_event_type, event_flags
 from ._feature_indicators import (
     BOOLEAN_INDICATORS,
     INDICATOR_TEMPLATES,
+    IndicatorContext,
     indicator_feature,
 )
+from ._gex import GEX_COMPARISON_TEMPLATES, GEX_TEMPLATES
 
 _PARAMETERS = {
     "is_day": {"day"},
@@ -53,12 +55,19 @@ _PARAMETERS = {
     "macd_above_signal": {"fast", "slow", "signal", "days_ago"},
     "position_bid_ask_spread": set(),
     "position_itm_pct": set(),
+    **{template: {"strikes", "selection"} for template in GEX_TEMPLATES},
+    **{
+        template: {"strikes1", "selection1", "strikes2", "selection2"}
+        for template in GEX_COMPARISON_TEMPLATES
+    },
 }
 _PARAMETER_DEFAULTS = {
     "return_pct": {"component": "last"},
     "ror_pct": {"component": "last"},
 }
-_BOOLEAN_TEMPLATES = {"is_day", "event_day"} | BOOLEAN_INDICATORS
+_BOOLEAN_TEMPLATES = (
+    {"is_day", "event_day"} | BOOLEAN_INDICATORS | GEX_COMPARISON_TEMPLATES
+)
 _OBSERVATION_COLUMNS = {
     "position_premium": "premium",
     "position_risk": "risk",
@@ -117,6 +126,13 @@ class FeatureSpec:
             "gap",
         )
 
+    @property
+    def needs_gex(self) -> bool:
+        """Identify precomputed option-chain gamma exposure observations."""
+        return (
+            self.template in GEX_TEMPLATES or self.template in GEX_COMPARISON_TEMPLATES
+        )
+
     def normalize(self, values: _indicators.FloatArray) -> _indicators.FloatArray:
         """Clip finite observations to the configured inclusive unit interval."""
         values = np.where(np.isfinite(values), values, np.nan)
@@ -158,6 +174,21 @@ def _validate_parameters(template: str, parameters: Mapping[str, Any]) -> None:
         raise ValueError(f"leg_delta.leg must be one of {_LEGS}")
     if template == "event_day":
         _validate_event(parameters)
+    if template in GEX_TEMPLATES | GEX_COMPARISON_TEMPLATES:
+        _validate_gex_parameters(template, parameters)
+
+
+def _validate_gex_parameters(template: str, parameters: Mapping[str, Any]) -> None:
+    """Require positive basket sizes and explicit strike-selection directions."""
+    suffixes = ("1", "2") if template in GEX_COMPARISON_TEMPLATES else ("",)
+    for suffix in suffixes:
+        strikes = parameters[f"strikes{suffix}"]
+        if isinstance(strikes, bool) or not isinstance(strikes, int) or strikes < 1:
+            raise ValueError(f"{template}.strikes{suffix} must be an integer >= 1")
+        if parameters[f"selection{suffix}"] not in ("near", "above", "below"):
+            raise ValueError(
+                f"{template}.selection{suffix} must be near, above, or below"
+            )
 
 
 def _validate_periods(template: str, parameters: Mapping[str, Any]) -> None:
@@ -376,13 +407,22 @@ def _raw_feature(
     history: pl.DataFrame,
     spec: FeatureSpec,
     events: Mapping[str, tuple[date, ...]] | None = None,
+    *,
+    indicator_context: IndicatorContext | None = None,
 ) -> _indicators.FloatArray:
     """Dispatch one registered calculator without evaluating arbitrary YAML code."""
     template = spec.template
     if template in INDICATOR_TEMPLATES:
-        return indicator_feature(observations, history, spec)
+        return indicator_feature(observations, history, spec, context=indicator_context)
     if template in ("is_day", "time", "event_day"):
         return _calendar_feature(observations, spec, events)
+    if spec.needs_gex:
+        name = f"__gex_{spec.name}"
+        return (
+            _column(observations, name)
+            if name in observations.columns
+            else np.full(observations.height, np.nan)
+        )
     if template == "leg_delta":
         name = f"{spec.parameters['leg']}_delta"
         return (
@@ -431,8 +471,21 @@ def build_features(
         )
     if not specs or observations.is_empty():
         return torch.empty((observations.height, len(specs)), dtype=torch.float32)
+    indicator_context = (
+        IndicatorContext(observations, daily_history)
+        if any(spec.template in INDICATOR_TEMPLATES for spec in specs)
+        else None
+    )
     columns = [
-        spec.normalize(_raw_feature(observations, daily_history, spec, events))
+        spec.normalize(
+            _raw_feature(
+                observations,
+                daily_history,
+                spec,
+                events,
+                indicator_context=indicator_context,
+            )
+        )
         for spec in specs
     ]
     return torch.from_numpy(np.column_stack(columns).astype(np.float32))

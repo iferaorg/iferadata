@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import oracledb
 import polars as pl
@@ -23,7 +24,7 @@ from ifera.allocation.portfolio_allocation import _nyse_market_dates, _portfolio
 from ifera.settings import settings
 
 from ._daily_history import complete_daily_history
-from ._oracle_queries import OPTION_SQL, UNDERLYING_SQL
+from ._oracle_queries import GEX_SQL, OPTION_SQL, UNDERLYING_SQL
 
 
 @dataclass(frozen=True)
@@ -49,11 +50,15 @@ class MarketData:
 
     Supplemental daily history has symbol/date/open/high/low/close columns. It
     replaces absent or incomplete historical sessions, never intraday marks.
+    Optional GEX has symbol/datetime/strike/call_gex/put_gex columns for the
+    strategy's 0DTE expiry. Calls are nonnegative and puts nonpositive; missing
+    same-morning OI rows contribute zero. Missing Greeks with nonzero OI remain null.
     """
 
     underlying: pl.DataFrame
     options: pl.DataFrame
     daily_history: pl.DataFrame | None = None
+    gex: pl.DataFrame | None = None
 
 
 def _required(raw: pl.DataFrame, requested: str, path: Path) -> str:
@@ -200,6 +205,15 @@ _OPTION_SCHEMA = pl.Schema(
         "delta": pl.Float64,
     }
 )
+_GEX_SCHEMA = pl.Schema(
+    {
+        "symbol": pl.String,
+        "datetime": pl.Datetime("us"),
+        "strike": pl.Float64,
+        "call_gex": pl.Float64,
+        "put_gex": pl.Float64,
+    }
+)
 
 
 def validate_lookback_days(value: int) -> None:
@@ -249,22 +263,54 @@ def _requests(data: StrategyData, lookback_days: int) -> tuple[str, str]:
     )
 
 
+def _arrow_frame(batches: Iterator[Any], schema: pl.Schema) -> pl.DataFrame:
+    """Import owned Arrow buffers into a fixed schema and release the batch cursor."""
+    chunks = []
+    try:
+        for batch in batches:
+            frame = pl.DataFrame(batch)
+            if frame.width != len(schema):
+                raise ValueError("Oracle Arrow column count differs from query schema")
+            frame.columns = schema.names()
+            if frame.height:
+                chunks.append(frame.cast(schema, strict=False))
+    finally:
+        close = getattr(batches, "close", None)
+        if callable(close):
+            close()
+    return pl.concat(chunks) if chunks else pl.DataFrame(schema=schema)
+
+
 def _fetch_frame(
     connection: oracledb.Connection,
     cursor: oracledb.Cursor,
     query: str,
     requests: str,
     schema: pl.Schema,
+    *,
+    use_arrow: bool = False,
 ) -> pl.DataFrame:
-    """Execute one fixed query and fetch numeric rows in large network batches.
+    """Fetch fixed schemas through rows, or owned-engine GEX through Arrow batches.
 
     An explicit temporary CLOB supports request documents larger than 32 KB.
     Merely binding a long Python string as CLOB can raise ORA-01460. The driver
     releases the temporary LOB when its Python/bind references are released;
     LOB.close() only applies after LOB.open() and must not be used here.
+    Arrow ignores output handlers, so callers only enable it for the owned
+    engine's fixed Float64 GEX schema. Other queries and external engines keep rows.
     """
     request_lob = connection.createlob(oracledb.DB_TYPE_CLOB)
     request_lob.write(requests)
+    if use_arrow and query == GEX_SQL and schema == _GEX_SCHEMA:
+        fetch_arrow = getattr(connection, "fetch_df_batches", None)
+        if callable(fetch_arrow):
+            batches = fetch_arrow(
+                statement=query,
+                parameters={"requests": request_lob},
+                size=_FETCH_ROWS,
+                fetch_decimals=False,
+            )
+            return _arrow_frame(cast(Iterator[Any], batches), schema)
     cursor.execute(query, {"requests": request_lob})
     chunks = []
     while rows := cursor.fetchmany(_FETCH_ROWS):
@@ -272,11 +318,36 @@ def _fetch_frame(
     return pl.concat(chunks) if chunks else pl.DataFrame(schema=schema)
 
 
+def _gex_requests(data: StrategyData, strikes: int, entry_only: bool) -> str:
+    """Request same-expiry chain snapshots once per trade, without history bars."""
+    requests = []
+    for trade in data.trades.iter_rows(named=True):
+        opened = trade["opened"].replace(second=0, microsecond=0)
+        closed = (
+            opened + timedelta(minutes=1)
+            if entry_only
+            else max(trade["closed"], opened + timedelta(microseconds=1))
+        )
+        requests.append(
+            {
+                "symbol": trade["symbol"],
+                "expiration": trade["expiration"].isoformat(),
+                "strikes": strikes,
+                "start": opened.isoformat(timespec="microseconds"),
+                "end": closed.isoformat(timespec="microseconds"),
+            }
+        )
+    return json.dumps(requests, allow_nan=False, separators=(",", ":"))
+
+
 class OracleMarketDataSource:
-    """Read the known Oracle schema with two static, batched SQL statements.
+    """Read the known Oracle schema with two or three static, batched statements.
 
     History uses one indexed underlying-price observation per minute; option
     quotes use exact dated contracts and their entry-to-close minute windows.
+    ``load_gex=True`` adds one bulk 0DTE chain query, bounded by ``gex_strikes``
+    on each side of spot plus an exact at-the-money strike. ``gex_entry_only``
+    restricts that query to each trade's entry minute; it leaves quote loading unchanged.
     OPT_SYMBOL joins translate underlying symbols inside each query. No catalog
     queries, reflection, source selection, or per-trade database calls occur.
 
@@ -286,10 +357,27 @@ class OracleMarketDataSource:
     """
 
     def __init__(
-        self, engine: Engine | None = None, *, fill_daily_history: bool = True
+        self,
+        engine: Engine | None = None,
+        *,
+        fill_daily_history: bool = True,
+        load_gex: bool = False,
+        gex_strikes: int = 50,
+        gex_entry_only: bool = False,
     ) -> None:
+        if not isinstance(load_gex, bool) or not isinstance(gex_entry_only, bool):
+            raise ValueError("load_gex and gex_entry_only must be Boolean")
+        if (
+            isinstance(gex_strikes, bool)
+            or not isinstance(gex_strikes, int)
+            or gex_strikes < 1
+        ):
+            raise ValueError("gex_strikes must be a positive integer")
         self._owns_engine = engine is None
         self._fill_daily_history = fill_daily_history
+        self._load_gex = load_gex
+        self._gex_strikes = gex_strikes
+        self._gex_entry_only = gex_entry_only
         if engine is None:
             if not all(
                 (settings.IFERA_DB_USER, settings.IFERA_DB_PASSWORD, settings.IFERA_DSN)
@@ -305,6 +393,7 @@ class OracleMarketDataSource:
                     query={"dsn": settings.IFERA_DSN},
                 ),
                 pool_pre_ping=True,
+                coerce_to_decimal=False,
             )
         self.engine = engine
 
@@ -320,9 +409,10 @@ class OracleMarketDataSource:
             self.engine.dispose()
 
     def load(self, data: StrategyData, lookback_days: int = 400) -> MarketData:
-        """Load all requested symbols and trades using two fixed Oracle queries."""
+        """Load quotes and optional zero-DTE chain GEX through fixed bulk queries."""
         validate_lookback_days(lookback_days)
         history_requests, option_requests = _requests(data, lookback_days)
+        gex = None
         with self.engine.connect() as connection:
             native = cast(oracledb.Connection, connection.connection.dbapi_connection)
             cursor = native.cursor()
@@ -375,6 +465,15 @@ class OracleMarketDataSource:
                     raise ValueError(
                         f"No option quotes for {descriptions}; source={data.path.name}"
                     )
+                if self._load_gex:
+                    gex = _fetch_frame(
+                        native,
+                        cursor,
+                        GEX_SQL,
+                        _gex_requests(data, self._gex_strikes, self._gex_entry_only),
+                        _GEX_SCHEMA,
+                        use_arrow=self._owns_engine,
+                    ).sort("symbol", "datetime", "strike")
             finally:
                 cursor.close()
         daily_history = (
@@ -382,4 +481,4 @@ class OracleMarketDataSource:
             if self._fill_daily_history
             else None
         )
-        return MarketData(underlying, options, daily_history)
+        return MarketData(underlying, options, daily_history, gex)

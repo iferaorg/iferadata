@@ -145,7 +145,7 @@ while preserving all fields and their order.
 [`feature_templates.yaml`](feature_templates.yaml) owns the calculator metadata:
 type, category (`entry`, `exit`, `any`), normalization bounds, optional continuous
 `granularity`, and required calculator parameters.
-[`default_features.yaml`](default_features.yaml) lists the 55 default feature
+[`default_features.yaml`](default_features.yaml) lists the 65 default feature
 instances. A custom features file contains only the `features` mapping; it may
 select a subset or add instances with different calculator parameters:
 
@@ -179,9 +179,10 @@ are never rounded. Omitting `granularity` or setting it to `null` disables
 threshold rounding; Boolean templates do not accept it.
 
 The packaged defaults use 60 seconds for time, one dollar for premium and risk,
-one minute for minutes since entry, and 0.01 in the respective units for all
-other continuous templates. For example, a time threshold of 10:14:23 becomes
-10:14:00 and an RSI threshold of 55.123 becomes 55.12. Threshold printouts retain
+one minute for minutes since entry, one million for GEX amounts, and 0.01 in the
+respective units for other continuous templates. For example, a time threshold
+of 10:14:23 becomes 10:14:00 and an RSI threshold of 55.123 becomes 55.12.
+Threshold printouts retain
 the configured precision, including fractional seconds when needed.
 
 Indicators use regular-session daily OHLC history with the current session
@@ -238,6 +239,110 @@ The default normalization range is 0–10 points.
 regardless of long/short direction. Positive means at least one option is in the
 money; negative means every leg is out of the money. Its default range is
 [-10, 10] percentage points. This measures option moneyness rather than P/L.
+
+### Gamma exposure
+
+GEX uses **only the strategy's same-day expiration**, including all available
+call/put contracts at each selected strike. Each minute's contract exposure is
+`open_interest * gamma * underlying_price**2`, positive for calls and negative
+for puts. Open interest joins on the observation's own market date: these are
+the morning-published values, without a one-day shift or a future snapshot.
+Missing `TDO_OPEN_INTEREST_RAW` contract rows contribute zero and still count
+toward the selected number of strikes.
+
+All five continuous templates accept `strikes` (a positive integer) and
+`selection` (`near`, `above`, or `below`). `near` selects the closest distinct
+strikes by absolute distance to the current underlying, breaking exact ties
+toward the lower strike. `above` and `below` are strict, excluding an exactly
+at-the-money strike. If fewer strikes exist, all available strikes on that side
+are used; an empty side contributes zero. A missing chain minute remains
+unavailable, rather than becoming zero exposure.
+
+For aggregate call exposure `C >= 0` and signed put exposure `P <= 0`:
+
+| Template | Value | Normalization range |
+| --- | --- | --- |
+| `call_gex` | `C` | [0, 100 billion] |
+| `put_gex` | `P` | [−100 billion, 0] |
+| `net_gex` | `C + P` | [−100 billion, 100 billion] |
+| `total_abs_gex` | `C - P` | [0, 200 billion] |
+| `gex_ratio` | `C / abs(P)` if `C > abs(P)`, otherwise `P / C` | [−100, 100] |
+
+The ratio is signed and dimensionless: equal nonzero sides give −1; a dominant
+call side gives values above 1; a dominant put side gives values below −1.
+Call-only and put-only exposure use the positive/negative limiting value and
+normalize to 1/0. Both sides zero makes the ratio unavailable. Comparisons use
+the unnormalized values, including the one-sided limits; they are never based
+on clipped observations.
+
+Each template also has a Boolean `<template>_comparison` variant with
+`strikes1`, `selection1`, `strikes2`, and `selection2`, returning whether the
+first aggregate is strictly greater. Put comparisons use the signed negative
+numbers. All ten templates are available for both entry and exit. Defaults
+include each continuous metric at `(50, near)` and each comparison at
+`(50, above) > (50, below)`.
+
+```yaml
+features:
+  nearby_net_gamma:
+    template: net_gex
+    strikes: 50
+    selection: near
+  calls_above_exceed_below:
+    template: call_gex_comparison
+    strikes1: 10
+    selection1: above
+    strikes2: 10
+    selection2: below
+```
+
+Scale matters when comparing published GEX: the common
+[per-1% formula](https://spotgamma.com/what-is-gex-gamma-exposure/)
+uses `gamma * open_interest * 100 * spot**2 * 0.01`. For standard 100-multiplier
+contracts, `100 * 0.01 = 1`, giving exactly the formula used here. No extra
+multiplier is applied. The package's broad fixed SPXW ranges allow billions of
+exposure without fitting normalization to future observations. Amount thresholds
+round to one million; the ratio rounds to 0.01. As with other features, values
+beyond the configured ranges clip to the endpoints. These are normalization
+choices, not theoretical bounds on exposure.
+
+A development-database check on November 13, 2026 at 10:00, 13:00, and 15:00
+found 50-nearest-strike SPXW 0DTE call exposure of 12.3–16.0 billion and absolute
+put exposure of 24.0–29.5 billion. This supports the fixed ranges above with
+room for larger sessions; it does not establish a bound for other dates/symbols.
+
+Offline sources can supply `MarketData.gex` with columns `symbol`, `datetime`,
+`strike`, `call_gex`, and `put_gex`, using CSV underlying symbols such as `SPX`
+and naive New York minute timestamps. Each row represents one strike's summed
+0DTE exposure at that minute. Saved rules preserve the GEX parameters, bounds,
+and precision, and replay automatically requests the necessary chain data.
+When supplying a caller-owned `OracleMarketDataSource`, enable `load_gex=True`
+and set `gex_strikes` to at least the largest basket size in your feature file.
+For entry-filter runs, `gex_entry_only=True` loads just the entry snapshot.
+The default optimizer/replay source configures these options automatically.
+
+GEX preparation defaults to the vectorized CPU path. An explicit optimizer
+`device` or replay `device="cuda"` enables the CUDA basket implementation;
+automatic CUDA selection for evolution does not force this one-time preparation
+onto the GPU. Both paths share prefix sums and baskets across all selected
+features, use float64 for exposure arithmetic, and preserve the same tie rules.
+The resulting normalized feature tensors are transferred once for evolution.
+
+On the development RTX 3090/PyTorch 2.15 setup, full preparation of all ten
+default GEX features over 3,900 minutes and 101 strikes took a warm median of
+202 ms on CPU versus 233 ms on CUDA, including transfers and CPU frame work.
+At 201 strikes it took 496 ms versus 745 ms. This supports the CPU preparation
+default; candidate evaluation still uses CUDA when selected. Reproduce with
+`python -m benchmarks.benchmark_gex --device cpu` and `--device cuda`.
+The [raw benchmark records](../../benchmarks/results/gex_rtx3090.json) include
+individual samples and source hashes.
+
+The bounded Oracle query's warm medians were 7.1 ms for one entry snapshot
+(100 rows) and 331 ms for 180 minutes (18,000 rows). A real-chain check compared
+600 side exposures against 2,034 raw contracts, agreeing within relative
+`1e-12`. The [Oracle validation record](../../benchmarks/results/gex_oracle.json)
+retains these timings. These measurements exclude connection setup and other
+loader queries; GEX preparation timings exclude database reads.
 
 ### Event calendars
 
@@ -351,6 +456,27 @@ actual losses, including slippage beyond original risk. Statistics reuse the
 allocation package. Metrics expose an `annualization_periods` keyword for use
 with `functools.partial` if needed.
 
+Use `return_over_add_with_limit` to ignore differences in ADD below a chosen
+limit and sharply penalize candidates exceeding it:
+
+```python
+from ifera.strategy_optimization import return_over_add_with_limit
+
+metric = return_over_add_with_limit(add_limit=10.0, penalty_multiplier=10.0)
+# Pass metric=metric to optimize_strategy_from_csv(...).
+```
+
+This factory returns a callable accepting only the daily-return tensor.
+`add_limit` is a finite positive number in **percentage points**: `10.0` means
+10% ADD. `penalty_multiplier` must be finite and at least one. The denominator
+is the limit when `abs(ADD%) <= add_limit`; otherwise it is
+`abs(ADD%) * penalty_multiplier`. Equality stays unpenalized. With the example
+above, 5% and 10% ADD both use denominator 10, while 10.1% ADD uses 101.
+The metric retains `return_over_add`'s undivided negative numerators, +1 shift,
+positive objective floor, compounded-equity accounting, and input dtype/device.
+An optional `annualization_periods=252` is captured by the factory. It can also
+be passed directly into `with_scarcity_penalty`.
+
 Use `with_scarcity_penalty` to discourage metrics based on too few trades:
 
 ```python
@@ -423,7 +549,8 @@ the final portfolio report and daily equity path.
 
 Oracle loading uses the inspected 21c schema and fixed SQL in
 [`_oracle_queries.py`](_oracle_queries.py). A load executes two bulk queries,
-independent of the number of trades or underlying symbols. Both queries join
+plus one conditional bulk GEX query when selected features require it,
+independent of the number of trades or underlying symbols. Queries join
 `OPT_SYMBOL` to map CSV symbols to option roots, including SPX to SPXW.
 
 Underlying history uses provider sessions from `OPT_MARKET_DATE_MV` and one
@@ -435,19 +562,196 @@ entry-to-close minutes and using the full primary key
 `(SYMBOL, DATETIME, EXP_DATE, STRIKE, RIGHT)` for exact contract lookups. Bid, ask,
 and delta come from the same row; midpoint is `(bid + ask) / 2`.
 
+The GEX query uses the same minute/expiration keys and joins daily open interest
+on its full indexed key `(SYMBOL, T_DATE, EXP_DATE, STRIKE, RIGHT)`. It retains
+only the nearest requested number of strikes on each side, plus any ATM strike,
+so a custom small feature set does not transfer an entire option chain.
+
 Requests are passed as bound JSON in temporary CLOBs, including documents larger
-than 32 KB. SQLAlchemy manages the connection; its Oracle driver cursor sets
-array fetching to 8,192 rows and prefetching to 8,193 rows before execution.
+than 32 KB. SQLAlchemy manages the connection. Underlying and trade-leg queries
+fetch 8,192 rows per batch with 8,193-row prefetching. Internally created engines
+fetch GEX as native Arrow batches of 8,192 rows, importing its numeric fields as
+Float64. Caller-supplied engines retain row fetching and their output handlers.
+The Arrow path requires python-oracledb 3.4.1 or later: the
+[release notes](https://python-oracledb.readthedocs.io/en/v3.4.1/release_notes.html)
+cover stable Arrow support and timestamp fixes, and the
+[DataFrame documentation](https://python-oracledb.readthedocs.io/en/v3.4.1/user_guide/dataframes.html)
+explains its numeric mapping and output-handler behavior.
 The loader does not inspect catalogs, reflect tables, select sources, or execute
 SQL per trade. Schema changes require an explicit update to the static queries.
 
-Feature and price preparation runs once on CPU. Candidate evaluation uses
+Feature and price preparation runs once before evolution; GEX aggregates share
+their selected strike baskets and can use the chosen CPU/CUDA device.
+Candidate evaluation uses
 PyTorch on the selected device, with bounded candidate and observation chunks;
 no database queries occur inside evolution. `observation_batch_size` limits
 minute workspaces, and `objective_batch_size` limits candidate workspaces.
 
 Optimization and reported performance use the supplied data in sample. Use a
 separate date range to assess the resulting rules out of sample.
+
+## Preprocessing benchmarks
+
+Run the complete CSV-loading, Oracle-loading, and feature-preparation path
+without starting evolution:
+
+```bash
+conda activate torch
+python -m benchmarks.benchmark_strategy_preparation \
+  --label local-baseline --verbose \
+  --save-market /tmp/strategy-market --write-reference /tmp/strategy-reference \
+  --output /tmp/strategy-preparation.json
+```
+
+Defaults match the preprocessing workload in `test_tmp2.py`: `pf_005_exp`,
+`AftPC2_raw`, combined mode, all default features, a January 2023 start, and
+0.05 whole-combination exit slippage. The benchmark intercepts `_evolve` at
+entry, before constructing an evolutionary optimizer. Generation counts and
+population sizes therefore cannot accidentally start a long optimization.
+Imports, snapshot writes, reference comparisons, and the final transfer of
+prepared tensors to the evolutionary optimizer's device are outside the timer.
+
+To isolate CPU preparation while keeping identical market data:
+
+```bash
+python -m benchmarks.benchmark_strategy_preparation \
+  --stage prepare --market-cache /tmp/strategy-market \
+  --reference /tmp/strategy-reference --label local-preparation --verbose \
+  --output /tmp/strategy-preparation.json
+```
+
+Snapshots use typed Arrow IPC frames and non-pickled NumPy arrays. Keep the
+same source CSV, feature definitions, and date window for reference comparisons.
+The check covers feature values and order, missing values, category masks,
+trade/day mappings, RoR, and exit-accounting rows. The market snapshot is a
+benchmark fixture; ordinary optimization continues to load its current data.
+
+JSON records include stage wall times and call counts, query row counts,
+versions, source hashes, and reference equality results. Stage timings are
+inclusive: a parent already contains its children and must not be added to
+them. Oracle execution includes driver prefetch; subsequent fetch timings
+include network and remaining server work. Use `--profile /tmp/preparation.prof`
+for an optional cProfile report, and keep profiling out of primary timings.
+
+The measured default workload has 960 trades, 172,800 observations, and
+17,078,042 per-strike GEX rows. Final complete live validation gave:
+
+| Stage | Baseline (seconds) | Current, 16 threads | Current, 4 threads |
+| --- | ---: | ---: | ---: |
+| Complete preprocessing | 777.505 | 128.876 | 114.356 |
+| Market loading | 648.336 | 89.789 | 92.992 |
+| Feature and observation preparation | 128.657 | 38.615 | 21.058 |
+| GEX loading, included in market loading | 609.910 | 64.275 | 66.591 |
+
+The default 16-thread run was about 6.0 times faster than baseline; optional
+four-thread tuning gave about 6.8 times. Both final runs used identical
+production source hashes, preserved all eight prepared tensors and exit
+accounting exactly, and stopped before constructing an evolutionary optimizer.
+These complete timings also include Oracle execution/cache variation:
+underlying loading took 19.480 and 20.228 seconds in the final runs, compared
+with 3.866 seconds in the earlier four-thread row-fetch control. The isolated
+GEX client savings described below were measured separately.
+
+Each change was measured separately before the complete validation. Sharing
+indicator input arrays across each feature build reduced feature calculation
+from 63.6 to 12.9 seconds and preparation from 128.7 to 79.9 seconds, with
+exact tensor and exit-accounting equality.
+Restricting each trade's minute join to its own session reduced preparation
+further to 71.0 seconds. Preparing signed combination marks across all trades
+reduced preparation from 71.006 to 53.399 seconds; combination aggregation
+itself fell from 13.419 to 0.138 seconds, with exact baseline outputs. Checking
+whether GEX rows are already sorted and unique avoids redundant grouping and
+sorting for canonical input. This reduced GEX preparation from 15.795 to
+4.006 seconds and total preparation from 53.399 to 41.817 seconds. All eight
+prepared tensors remained exactly equal, as did exit accounting; noncanonical
+data retains the existing fallback. The
+[GEX stage profile](../../benchmarks/results/gex_prefix_stages.json) identifies
+the redundant work; its profiling timings are separate from these unprofiled
+measurements.
+
+The direct call/put GEX query rewrite reduced its full load from 609.9 to
+465.9 seconds; the corresponding complete preprocessing run took 570.3 seconds
+and retained exact baseline outputs. Subsequent query and driver changes are
+included in the final results above.
+
+Query changes are also tested on the same 20 trades spanning the complete date
+range, with repeated timings and exact returned-frame comparisons. Ordered
+strike-range scans with stop keys improved the direct-pivot query by 18.5% in
+that cohort. Removing final database ordering and moving open-interest reads
+before Greek reads were neutral or slower and were left out. Disabling
+SQLAlchemy's Decimal coercion reduced cohort client fetching and conversion
+from 1.553 to 0.500 seconds, with identical canonical Float64 data.
+
+The retained SQL plan keeps primary-key and nested-loop guards for Greek
+lookups while allowing Oracle to choose open-interest joins and parallelism.
+Its cohort median fell from 3.354 to 1.318 seconds, with exact returned-frame
+equality. Oracle selected degree of parallelism 16 rather than the serial
+control. Broader and narrower variants that removed Greek lookup guards were
+rejected after fresh connections produced unstable full-scan plans.
+`DYNAMIC_SAMPLING(11)` timed out and was rejected; no `CARDINALITY` hint was
+added.
+
+Final hint-removal trials left the underlying and option queries unchanged.
+The underlying query's warm median increased from 3.65 to 6.66 seconds. The
+option query changed from 5.48 to 5.31 seconds with the same serial plan,
+which was treated as timing noise rather than a demonstrated improvement.
+
+After disabling Decimal coercion, the initial Arrow-fetch trial on the serial
+query improved cohort total time by only 2.3% and was rejected. Once the faster
+SQL made fetching/conversion a larger share of query time, repeating the
+paired cohort trial showed a 10.2% total improvement with exact frame equality.
+
+A complete prototype using Arrow for all queries reduced GEX loading from
+79.811 to 65.421 seconds. GEX fetching plus conversion/setup fell from 24.049
+to 14.644 seconds. All eight tensors and exit accounting remained exact.
+Underlying execution varied from 3.228 to 19.400 seconds, however, inflating
+the prototype's complete preprocessing time to 112.507 seconds versus
+111.571 seconds for the four-thread row-fetch control.
+
+The adopted path therefore uses Arrow only for the internally owned engine's
+fixed GEX query. Underlying and option quotes retain row fetching, and external
+engines retain their row output handlers for every query. Connections without
+the Arrow API also retain the row path. Whole-run measurements and warm query
+cohorts are recorded separately; database/OS cache state and Oracle's selected
+parallelism can affect absolute timings.
+
+Polars thread count is an optional process startup setting. On this workload,
+cached preparation took 41.817 seconds with the default 16 threads and 22.094
+seconds with four. One thread took 21.336 seconds overall, but its GEX stage
+took 6.676 seconds versus 4.210 seconds with four threads, so four provided a
+balance between the different stages. Set the environment variable before
+Python starts, for example:
+
+```bash
+POLARS_MAX_THREADS=4 python -m benchmarks.benchmark_strategy_preparation \
+  --label four-threads --verbose --output /tmp/strategy-preparation.json
+```
+
+Choose the setting for your workload; the package leaves global thread
+configuration to the caller. The complete live-run table above includes both
+the default thread count and this optional tuning; the cached comparison
+isolates preparation from database variability.
+
+Iteration stopped when the remaining low-risk CPU changes had small estimated
+upper bounds and further query variants were neutral, slower, or unstable.
+For example, profiling put total per-feature normalization at an estimated
+upper bound of about 1.6 seconds over the full workload; batching could save
+only part of that cost. These potential gains did not justify further changes.
+
+The [raw preprocessing records](../../benchmarks/results/strategy_preparation.json)
+retain the individual measurements. The
+[SQL control records](../../benchmarks/results/strategy_preparation_sql.json),
+[follow-up query trials](../../benchmarks/results/strategy_preparation_sql_followups.json),
+[SQL planning trials](../../benchmarks/results/strategy_preparation_sql_planning.json),
+[SQL variants](../../benchmarks/results/strategy_preparation_sql_variants.json),
+[underlying/option query trials](../../benchmarks/results/strategy_preparation_underlying_options.json),
+[Decimal coercion trial](../../benchmarks/results/strategy_preparation_decimal.json),
+[initial Arrow fetch records](../../benchmarks/results/strategy_preparation_arrow.json),
+[initial Arrow summary](../../benchmarks/results/strategy_preparation_arrow_summary.json),
+[hybrid-query Arrow records](../../benchmarks/results/strategy_preparation_arrow_hybrid.json),
+[hybrid-query Arrow summary](../../benchmarks/results/strategy_preparation_arrow_hybrid_summary.json),
+and [complete Arrow prototype](../../benchmarks/results/strategy_preparation_arrow_full.json)
+retain rejected variants as well as accepted changes.
 
 ## Fast custom metrics on CUDA
 

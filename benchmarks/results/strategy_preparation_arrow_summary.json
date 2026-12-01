@@ -1,0 +1,71 @@
+{
+  "experiment": "row_vs_arrow_after_disabling_decimal_coercion",
+  "decision": "reject_arrow_keep_existing_row_transport",
+  "reason": "2.29 percent cohort total improvement is not meaningful for the complete preparation path",
+  "rows_per_query": 355594,
+  "trades": 20,
+  "repetitions_per_transport": 3,
+  "warmups_per_transport": 1,
+  "coerce_to_decimal": false,
+  "fetch_batch_size": 8192,
+  "prefetchrows": {
+    "rows": 8193,
+    "arrow": 8192
+  },
+  "all_frames_exactly_equal": true,
+  "frame_hash_sum": 6520872721560451507,
+  "query_sha256": "aeb33f05544d693e2aba60d2f0d7d1f26d7e453c49df99ac36381a2186a7881d",
+  "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+  "trade_indices": [
+    0,
+    50,
+    101,
+    151,
+    202,
+    252,
+    303,
+    353,
+    404,
+    454,
+    505,
+    555,
+    606,
+    656,
+    707,
+    757,
+    808,
+    858,
+    909,
+    959
+  ],
+  "driver": "26.1.0",
+  "polars": "2.1.0",
+  "arrow_raw_schema": {
+    "SYMBOL": "String",
+    "DATETIME": "Datetime(time_unit='ns', time_zone=None)",
+    "STRIKE": "Float64",
+    "CALL_GEX": "Float64",
+    "PUT_GEX": "Float64"
+  },
+  "median_seconds": {
+    "rows": {
+      "execute": 2.828496465983335,
+      "fetch": 0.2978674106998369,
+      "convert": 0.18925394397228956,
+      "concat": 0.002145065984223038,
+      "total": 3.3245992669835687
+    },
+    "arrow": {
+      "execute": 2.912651418009773,
+      "fetch": 0.2773672111216001,
+      "convert": 0.046158341865520924,
+      "concat": 0.0012004650197923183,
+      "total": 3.24851306702476
+    }
+  },
+  "raw_records_file": "ifera-preparation-arrow-results.json",
+  "measurement_source_sha256": {
+    "ifera_preparation_arrow_trial.py": "8f5069ba2a4c5e22166ef8bac52cdcf7b23818edd87852013bdfcb6f35057e6f",
+    "ifera_preparation_decimal_trial.py": "23838c9737fa53cc694b1335c00b6b9b1cbafe8447216971a7b0b0233cdc804e"
+  }
+}

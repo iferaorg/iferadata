@@ -1,0 +1,67 @@
+{
+  "gex_rows": 17078042,
+  "observations": 172800,
+  "reference_seconds": 16.46073183004046,
+  "runs": [
+    {
+      "run": 0,
+      "stages": {
+        "select_cast": 0.004361668019555509,
+        "semi_join": 0.6660719459760003,
+        "duplicate_aggregation": 5.317787015985232,
+        "sort": 5.740651081956457,
+        "validation": 0.137497755989898,
+        "invalid_masks": 0.05559514003107324,
+        "grouped_cumulative_sums": 1.3640334790106863,
+        "row_index": 0.007000705983955413,
+        "group_offsets": 0.5793929680367,
+        "lookup": 0.02212139405310154,
+        "numpy_conversion": 0.9992673849919811,
+        "total": 14.894016813952476
+      },
+      "verified": true
+    }
+  ],
+  "reference_arrays": [
+    {
+      "shape": [
+        17078043
+      ],
+      "dtype": "float64",
+      "sha256": "7775cb9d6d3fdaf2d5122df11b9ef425a9e7fe20e72d0748482a6da55529632c"
+    },
+    {
+      "shape": [
+        4,
+        17078043
+      ],
+      "dtype": "float64",
+      "sha256": "ddac368fcdcf9541faa77fb6f8db812903940eb222b9c5cec9802078e2903d3f"
+    },
+    {
+      "shape": [
+        172800
+      ],
+      "dtype": "int64",
+      "sha256": "24a29b3385b7e1654f8b54907058fcf88e7064d1daa8fb4a4834e70085b81760"
+    },
+    {
+      "shape": [
+        172800
+      ],
+      "dtype": "int64",
+      "sha256": "7d6fb0713d5124a1146b4c714e0f52770fd8560bdba4b90c02aa6f3dc09c5d19"
+    },
+    {
+      "shape": [
+        172800
+      ],
+      "dtype": "float64",
+      "sha256": "0798a2534c1f3cf3a4dc0f1eaa1372aef5d8dcd338414ce2d0b2a37984f842d4"
+    }
+  ],
+  "source_sha256": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+  "label": "baseline_gex_prefix_stage_profile",
+  "kind": "profiling",
+  "notes": "Current helper versus separately timed equivalent eager stages; all five output arrays verified byte-for-byte."
+}

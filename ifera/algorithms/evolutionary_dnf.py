@@ -190,6 +190,13 @@ class EvolutionaryDNFOptimizer:
     At least one elite and one offspring survive each update. ``survival_rate``
     controls the fraction of cached elites; selection uses ``tournament_size``.
 
+    ``fixed_active_conjunctions=True`` pins all conjunction flags to true during
+    initialization, crossover, and mutation. Activation probabilities are ignored
+    (``initial_conjunction_probability`` and ``conjunction_mutation_rate``), and
+    the constant FALSE mask seed is skipped. Feature bounds still evolve, and
+    simplification preserves the pinned flags. Empty-conjunction interpretation
+    remains the objective's responsibility; this option only fixes active flags.
+
     ``device=None`` selects CUDA when available, otherwise CPU. A local ``seed``
     restarts the same random stream on each optimize call without changing global
     RNG state. Reproducibility is for the same device and deterministic objective.
@@ -226,6 +233,7 @@ class EvolutionaryDNFOptimizer:
         fine_grained_crossover_probability: float = 0.5,
         mutation_rate: float = 0.1,
         conjunction_mutation_rate: float = 0.05,
+        fixed_active_conjunctions: bool = False,
         atom_removal_probability: float = 0.2,
         bound_reset_probability: float = 0.1,
         bound_mutation_scale: float = 0.1,
@@ -255,6 +263,7 @@ class EvolutionaryDNFOptimizer:
         self.fine_grained_crossover_probability = fine_grained_crossover_probability
         self.mutation_rate = mutation_rate
         self.conjunction_mutation_rate = conjunction_mutation_rate
+        self.fixed_active_conjunctions = fixed_active_conjunctions
         self.atom_removal_probability = atom_removal_probability
         self.bound_reset_probability = bound_reset_probability
         self.bound_mutation_scale = bound_mutation_scale
@@ -315,8 +324,9 @@ class EvolutionaryDNFOptimizer:
     @staticmethod
     def _validate_parameters(parameters: dict[str, object]) -> None:
         """Reject invalid counts, probabilities, scales, and memory controls."""
-        if not isinstance(parameters["simplify"], bool):
-            raise ValueError("simplify must be a bool")
+        for name in ("simplify", "fixed_active_conjunctions"):
+            if not isinstance(parameters[name], bool):
+                raise ValueError(f"{name} must be a bool")
         minimums = {
             "num_boolean_features": 0,
             "num_continuous_features": 0,
@@ -451,7 +461,7 @@ class EvolutionaryDNFOptimizer:
         return torch.stack((lower, upper), -1)
 
     def _initialize(self, population: _Population, generator: torch.Generator) -> None:
-        """Fill candidates in bounded batches, then seed constant FALSE and TRUE."""
+        """Fill candidates in batches, then pin flags or seed constant masks."""
         offset = 0
         while offset < population.size:
             size = self._batch_limit(
@@ -473,16 +483,23 @@ class EvolutionaryDNFOptimizer:
             bounds[..., 0].masked_fill_(~restricted, 0)
             bounds[..., 1].masked_fill_(~restricted, 1)
             population.bounds[offset : offset + size] = bounds
-            population.active[offset : offset + size] = (
-                torch.rand(
-                    size, self.max_conjunctions, device=self.device, generator=generator
+            if not self.fixed_active_conjunctions:
+                population.active[offset : offset + size] = (
+                    torch.rand(
+                        size,
+                        self.max_conjunctions,
+                        device=self.device,
+                        generator=generator,
+                    )
+                    < self.initial_conjunction_probability
                 )
-                < self.initial_conjunction_probability
-            )
             offset += size
-        population.active[0] = False
-        population.active[1] = False
-        population.active[1, 0] = True
+        if self.fixed_active_conjunctions:
+            population.active.fill_(True)
+        else:
+            population.active[0] = False
+            population.active[1] = False
+            population.active[1, 0] = True
         population.bounds[1, ..., 0] = 0
         population.bounds[1, ..., 1] = 1
 
@@ -712,10 +729,13 @@ class EvolutionaryDNFOptimizer:
         )
         bounds[..., 0].copy_(lower)
         bounds[..., 1].copy_(upper)
-        active.logical_xor_(
-            torch.rand(active.shape, device=self.device, generator=generator)
-            < self.conjunction_mutation_rate
-        )
+        if self.fixed_active_conjunctions:
+            active.fill_(True)
+        else:
+            active.logical_xor_(
+                torch.rand(active.shape, device=self.device, generator=generator)
+                < self.conjunction_mutation_rate
+            )
 
     def _parent_indices(self, parents: _Population) -> Tensor:
         """Build the ranked eligible parent pool before any tournaments."""
@@ -747,14 +767,17 @@ class EvolutionaryDNFOptimizer:
         mixed = torch.where(swap_bounds, other_bounds, bounds)
         conflict = mixed[..., 0] > mixed[..., 1]
         bounds.copy_(torch.where(conflict[..., None], bounds, mixed))
-        swap_active = whole | (
-            fine
-            & (
-                torch.rand(active.shape, device=self.device, generator=generator)
-                < self.crossover_swap_probability
+        if self.fixed_active_conjunctions:
+            active.fill_(True)
+        else:
+            swap_active = whole | (
+                fine
+                & (
+                    torch.rand(active.shape, device=self.device, generator=generator)
+                    < self.crossover_swap_probability
+                )
             )
-        )
-        active.copy_(torch.where(swap_active, other_active, active))
+            active.copy_(torch.where(swap_active, other_active, active))
 
     def _children(
         self,

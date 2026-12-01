@@ -61,20 +61,21 @@ def _observations():
 
 def test_default_schema_boolean_order_and_complete_finite_features():
     specs = load_features()
-    assert len(specs) == 55
-    assert all(spec.kind == "bool" for spec in specs[:24])
-    assert all(spec.kind == "continuous" for spec in specs[24:])
+    assert len(specs) == 65
+    assert all(spec.kind == "bool" for spec in specs[:29])
+    assert all(spec.kind == "continuous" for spec in specs[29:])
     events = {
         canonical_event_type(spec.parameters["event_type"]): ()
         for spec in specs
         if spec.template == "event_day"
     }
     result = build_features(_observations(), _history(), specs, events=events)
-    assert result.shape == (2, 55)
+    assert result.shape == (2, 65)
     absent = [
         index
         for index, spec in enumerate(specs)
         if spec.name in ("short_call_delta", "long_call_delta", "mfi_14_intra")
+        or spec.needs_gex
     ]
     assert torch.isnan(result[:, absent]).all()
     finite = result[:, [index for index in range(len(specs)) if index not in absent]]
@@ -121,12 +122,16 @@ def test_packaged_templates_and_feature_instances_are_separate_yaml_files():
     )
     assert set(templates) == {"feature_templates"}
     assert set(defaults) == {"features"}
-    assert len(defaults["features"]) == 55
+    assert len(defaults["features"]) == 65
     expected = {
         "time": 60,
         "position_premium": 1,
         "position_risk": 1,
         "minutes_since_open": 1,
+        "call_gex": 1000000,
+        "put_gex": 1000000,
+        "net_gex": 1000000,
+        "total_abs_gex": 1000000,
     }
     for name, metadata in templates["feature_templates"].items():
         if metadata["type"] == "bool":

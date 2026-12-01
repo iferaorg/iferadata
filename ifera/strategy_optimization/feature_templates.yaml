@@ -238,3 +238,58 @@ feature_templates:
     max_value: 10
     granularity: 0.01
     parameters: []
+  call_gex:
+    type: continuous
+    category: any
+    min_value: 0
+    max_value: 100000000000
+    granularity: 1000000
+    parameters: [strikes, selection]
+  put_gex:
+    type: continuous
+    category: any
+    min_value: -100000000000
+    max_value: 0
+    granularity: 1000000
+    parameters: [strikes, selection]
+  net_gex:
+    type: continuous
+    category: any
+    min_value: -100000000000
+    max_value: 100000000000
+    granularity: 1000000
+    parameters: [strikes, selection]
+  total_abs_gex:
+    type: continuous
+    category: any
+    min_value: 0
+    max_value: 200000000000
+    granularity: 1000000
+    parameters: [strikes, selection]
+  gex_ratio:
+    type: continuous
+    category: any
+    min_value: -100
+    max_value: 100
+    granularity: 0.01
+    parameters: [strikes, selection]
+  call_gex_comparison:
+    type: bool
+    category: any
+    parameters: [strikes1, selection1, strikes2, selection2]
+  put_gex_comparison:
+    type: bool
+    category: any
+    parameters: [strikes1, selection1, strikes2, selection2]
+  net_gex_comparison:
+    type: bool
+    category: any
+    parameters: [strikes1, selection1, strikes2, selection2]
+  total_abs_gex_comparison:
+    type: bool
+    category: any
+    parameters: [strikes1, selection1, strikes2, selection2]
+  gex_ratio_comparison:
+    type: bool
+    category: any
+    parameters: [strikes1, selection1, strikes2, selection2]

@@ -201,3 +201,53 @@ features:
   ror_pct_low:
     template: ror_pct
     component: low
+  call_gex:
+    template: call_gex
+    strikes: 50
+    selection: near
+  put_gex:
+    template: put_gex
+    strikes: 50
+    selection: near
+  net_gex:
+    template: net_gex
+    strikes: 50
+    selection: near
+  total_abs_gex:
+    template: total_abs_gex
+    strikes: 50
+    selection: near
+  gex_ratio:
+    template: gex_ratio
+    strikes: 50
+    selection: near
+  call_gex_above_vs_below:
+    template: call_gex_comparison
+    strikes1: 50
+    selection1: above
+    strikes2: 50
+    selection2: below
+  put_gex_above_vs_below:
+    template: put_gex_comparison
+    strikes1: 50
+    selection1: above
+    strikes2: 50
+    selection2: below
+  net_gex_above_vs_below:
+    template: net_gex_comparison
+    strikes1: 50
+    selection1: above
+    strikes2: 50
+    selection2: below
+  total_abs_gex_above_vs_below:
+    template: total_abs_gex_comparison
+    strikes1: 50
+    selection1: above
+    strikes2: 50
+    selection2: below
+  gex_ratio_above_vs_below:
+    template: gex_ratio_comparison
+    strikes1: 50
+    selection1: above
+    strikes2: 50
+    selection2: below

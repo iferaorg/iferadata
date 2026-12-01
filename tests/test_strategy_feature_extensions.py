@@ -102,10 +102,10 @@ def _complete_bars(observations, history, *, volume=False):
 
 def test_default_extensions_schema_and_offline_feature_matrix():
     specs = load_features()
-    assert len(specs) == 55
-    assert all(spec.kind == "bool" for spec in specs[:24])
-    assert all(spec.kind == "continuous" for spec in specs[24:])
-    assert all(spec.granularity is None for spec in specs[:24])
+    assert len(specs) == 65
+    assert all(spec.kind == "bool" for spec in specs[:29])
+    assert all(spec.kind == "continuous" for spec in specs[29:])
+    assert all(spec.granularity is None for spec in specs[:29])
     assert sum(spec.template == "event_day" for spec in specs) == 13
     names = {spec.name: spec for spec in specs}
     assert names["mfi_14_intra"].parameters["days_ago"] == 0
@@ -119,10 +119,13 @@ def test_default_extensions_schema_and_offline_feature_matrix():
 
     actual = build_features(_observations(), _history(), specs, events=events)
 
-    assert actual.shape == (2, 55)
+    assert actual.shape == (2, 65)
     assert actual.dtype == torch.float32
-    assert torch.isfinite(actual).all()
-    assert ((actual >= 0) & (actual <= 1)).all()
+    missing = [index for index, spec in enumerate(specs) if spec.needs_gex]
+    available = [index for index, spec in enumerate(specs) if not spec.needs_gex]
+    assert torch.isnan(actual[:, missing]).all()
+    assert torch.isfinite(actual[:, available]).all()
+    assert ((actual[:, available] >= 0) & (actual[:, available] <= 1)).all()
 
 
 @pytest.mark.parametrize("kind", ["SMA", "EMA", "TRIMA", "KAMA"])

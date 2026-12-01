@@ -9,6 +9,7 @@ wrappers preserve the child metric's output dtype.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 import math
 from numbers import Real
 
@@ -95,6 +96,30 @@ def _return_over_add(returns: Tensor, annualization_periods: int) -> Tensor:
     )
 
 
+def _return_over_add_with_limit(
+    returns: Tensor,
+    annualization_periods: int,
+    *,
+    add_limit: float,
+    penalty_multiplier: float,
+) -> Tensor:
+    """Apply the configured ADD floor and jump using the shared drawdown routine."""
+    numerator = returns.mean(dim=1) * annualization_periods
+    log_returns = (returns / 100.0).clamp_min(-1.0).log1p()
+    denominator = negative_rms_drawdown(log_returns, dim=1).abs() * 100.0
+    if penalty_multiplier != 1.0:
+        denominator = torch.where(
+            denominator > add_limit, denominator * penalty_multiplier, denominator
+        )
+    return _positive(
+        torch.where(
+            numerator < 0.0,
+            numerator,
+            numerator / denominator.clamp_min(add_limit),
+        )
+    )
+
+
 def _annualized_return_with_validity(
     returns: Tensor, annualization_periods: int
 ) -> tuple[Tensor, Tensor]:
@@ -122,6 +147,25 @@ def _return_over_add_with_validity(
     )
 
 
+def _return_over_add_with_limit_with_validity(
+    returns: Tensor,
+    annualization_periods: int,
+    *,
+    add_limit: float,
+    penalty_multiplier: float,
+) -> tuple[Tensor, Tensor]:
+    """Fuse configured ADD arithmetic without altering the legacy compiled entry."""
+    return (
+        _return_over_add_with_limit(
+            returns,
+            annualization_periods,
+            add_limit=add_limit,
+            penalty_multiplier=penalty_multiplier,
+        ),
+        torch.isfinite(returns).all(),
+    )
+
+
 # Report invalid inputs with recoverable Python errors after the fused reduction.
 # The default graph-break policy permits eager fallback after many shape variants.
 _compiled_annualized_return = torch.compile(
@@ -129,6 +173,9 @@ _compiled_annualized_return = torch.compile(
 )
 _compiled_sortino = torch.compile(_sortino_with_validity, dynamic=True)
 _compiled_return_over_add = torch.compile(_return_over_add_with_validity, dynamic=True)
+_compiled_return_over_add_with_limit = torch.compile(
+    _return_over_add_with_limit_with_validity, dynamic=True
+)
 
 
 def _compute_metric(
@@ -186,6 +233,53 @@ def return_over_add(returns: Tensor, *, annualization_periods: int = 252) -> Ten
     )
 
 
+def return_over_add_with_limit(
+    add_limit: float,
+    penalty_multiplier: float,
+    *,
+    annualization_periods: int = 252,
+) -> Callable[[Tensor], Tensor]:
+    """Build a return/ADD metric with a drawdown floor and an over-limit penalty.
+
+    ``add_limit`` must be finite and positive, in percentage points: 10 means
+    10% ADD. ``penalty_multiplier`` must be finite and at least one. For absolute
+    ADD at or below the limit, divide by the limit. Above it, divide by the
+    actual absolute ADD times the multiplier. Equality does not incur a penalty.
+
+    The returned callable accepts only a ``(batch, market_days)`` floating tensor
+    of RoR percentages. Like return_over_add, it leaves negative annualized
+    numerators undivided, adds one, and clamps to a finite positive objective.
+    Output dtype/device follow the input; the input is never modified.
+    """
+    for name, value in (
+        ("add_limit", add_limit),
+        ("penalty_multiplier", penalty_multiplier),
+    ):
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be a real number")
+    limit = float(add_limit)
+    multiplier = float(penalty_multiplier)
+    if not math.isfinite(limit) or limit <= 0.0:
+        raise ValueError("add_limit must be finite and positive")
+    if not math.isfinite(multiplier) or multiplier < 1.0:
+        raise ValueError("penalty_multiplier must be finite and at least 1")
+    _validate_periods(annualization_periods)
+    eager = partial(
+        _return_over_add_with_limit, add_limit=limit, penalty_multiplier=multiplier
+    )
+    compiled = partial(
+        _compiled_return_over_add_with_limit,
+        add_limit=limit,
+        penalty_multiplier=multiplier,
+    )
+
+    def metric(returns: Tensor) -> Tensor:
+        """Score a daily-return batch using the factory's fixed drawdown policy."""
+        return _compute_metric(returns, annualization_periods, eager, compiled)
+
+    return metric
+
+
 def with_scarcity_penalty(
     metric: Callable[[Tensor], Tensor],
     lower_threshold: float,
@@ -238,12 +332,12 @@ def with_scarcity_penalty(
             returns.count_nonzero(dim=1).to(dtype=torch.float64) / returns.shape[1]
         )
         progress = ((frequency - lower) / (upper - lower)).clamp(0.0, 1.0)
-        factor = (_MIN_OBJECTIVE + (1.0 - _MIN_OBJECTIVE) * progress).sqrt()
+        factor = progress.sqrt()
         scaled = values * factor.to(dtype=values.dtype)
         return torch.where(
             frequency < lower,
             torch.full_like(values, _MIN_OBJECTIVE),
             torch.where(frequency >= upper, values, scaled),
-        )
+        ).clamp(_MIN_OBJECTIVE)
 
     return penalized

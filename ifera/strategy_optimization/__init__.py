@@ -22,6 +22,7 @@ _LAZY_EXPORTS = {
     "annualized_return": (".metrics", "annualized_return"),
     "sortino": (".metrics", "sortino"),
     "return_over_add": (".metrics", "return_over_add"),
+    "return_over_add_with_limit": (".metrics", "return_over_add_with_limit"),
     "with_scarcity_penalty": (".metrics", "with_scarcity_penalty"),
 }
 

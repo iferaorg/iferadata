@@ -1,0 +1,1082 @@
+[
+  {
+    "variant": "baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 7.808672442974057,
+      "fetch": 0.296263113967143,
+      "convert": 0.18639587803045288,
+      "total": 8.29251567600295
+    },
+    "source_sha256": "eb5b8302d64770194848cd9c2bc4cef0529294fa3f36ab7bc094d32194661e40",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 5.325052244006656,
+      "fetch": 0.3153851931565441,
+      "convert": 0.18496377166593447,
+      "total": 5.827347832964733
+    },
+    "source_sha256": "eb5b8302d64770194848cd9c2bc4cef0529294fa3f36ab7bc094d32194661e40",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 5.352764971961733,
+      "fetch": 0.32431775802979246,
+      "convert": 0.18847027805168182,
+      "total": 5.867189687967766
+    },
+    "source_sha256": "eb5b8302d64770194848cd9c2bc4cef0529294fa3f36ab7bc094d32194661e40",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 4.423717290977947,
+      "fetch": 0.288914484961424,
+      "convert": 0.18490024597849697,
+      "total": 4.898449744971003
+    },
+    "source_sha256": "94c7940f8dafbed9a1a39ea81c4337b14508604221dec565cc13356e489c1964",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 4.298660070984624,
+      "fetch": 0.30667804210679606,
+      "convert": 0.19184880278771743,
+      "total": 4.7986144259921275
+    },
+    "source_sha256": "94c7940f8dafbed9a1a39ea81c4337b14508604221dec565cc13356e489c1964",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 4.389522020006552,
+      "fetch": 0.2890693089575507,
+      "convert": 0.18404344405280426,
+      "total": 4.864497145987116
+    },
+    "source_sha256": "94c7940f8dafbed9a1a39ea81c4337b14508604221dec565cc13356e489c1964",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "direct_pivot",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.8598315449780785,
+      "fetch": 0.30696708196774125,
+      "convert": 0.18829088006168604,
+      "total": 4.356225138006266
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "direct_pivot",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 4.359522429003846,
+      "fetch": 0.3179790989961475,
+      "convert": 0.21221241704188287,
+      "total": 4.891881093964912
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  },
+  {
+    "variant": "direct_pivot",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.696972803969402,
+      "fetch": 0.3041072307387367,
+      "convert": 0.19499667693162337,
+      "total": 4.198926525947172
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "Nov 12, 2026 1:00pm",
+        "closed": "Nov 12, 2026 4:00pm"
+      },
+      {
+        "trade_index": 50,
+        "opened": "Sep 2, 2026 1:00pm",
+        "closed": "Sep 2, 2026 4:00pm"
+      },
+      {
+        "trade_index": 101,
+        "opened": "Jun 22, 2026 1:00pm",
+        "closed": "Jun 22, 2026 4:00pm"
+      },
+      {
+        "trade_index": 151,
+        "opened": "Apr 9, 2026 1:00pm",
+        "closed": "Apr 9, 2026 4:00pm"
+      },
+      {
+        "trade_index": 202,
+        "opened": "Jan 26, 2026 1:00pm",
+        "closed": "Jan 26, 2026 4:00pm"
+      },
+      {
+        "trade_index": 252,
+        "opened": "Nov 7, 2025 1:00pm",
+        "closed": "Nov 7, 2025 4:00pm"
+      },
+      {
+        "trade_index": 303,
+        "opened": "Aug 26, 2025 1:00pm",
+        "closed": "Aug 26, 2025 4:00pm"
+      },
+      {
+        "trade_index": 353,
+        "opened": "Jun 12, 2025 1:00pm",
+        "closed": "Jun 12, 2025 4:00pm"
+      },
+      {
+        "trade_index": 404,
+        "opened": "Mar 28, 2025 1:00pm",
+        "closed": "Mar 28, 2025 4:00pm"
+      },
+      {
+        "trade_index": 454,
+        "opened": "Jan 15, 2025 1:00pm",
+        "closed": "Jan 15, 2025 4:00pm"
+      },
+      {
+        "trade_index": 505,
+        "opened": "Oct 28, 2024 1:00pm",
+        "closed": "Oct 28, 2024 4:00pm"
+      },
+      {
+        "trade_index": 555,
+        "opened": "Aug 16, 2024 1:00pm",
+        "closed": "Aug 16, 2024 4:00pm"
+      },
+      {
+        "trade_index": 606,
+        "opened": "Jun 3, 2024 1:00pm",
+        "closed": "Jun 3, 2024 4:00pm"
+      },
+      {
+        "trade_index": 656,
+        "opened": "Mar 21, 2024 1:00pm",
+        "closed": "Mar 21, 2024 4:00pm"
+      },
+      {
+        "trade_index": 707,
+        "opened": "Jan 8, 2024 1:00pm",
+        "closed": "Jan 8, 2024 4:00pm"
+      },
+      {
+        "trade_index": 757,
+        "opened": "Oct 24, 2023 1:00pm",
+        "closed": "Oct 24, 2023 4:00pm"
+      },
+      {
+        "trade_index": 808,
+        "opened": "Aug 11, 2023 1:00pm",
+        "closed": "Aug 11, 2023 4:00pm"
+      },
+      {
+        "trade_index": 858,
+        "opened": "May 30, 2023 1:00pm",
+        "closed": "May 30, 2023 4:00pm"
+      },
+      {
+        "trade_index": 909,
+        "opened": "Mar 16, 2023 1:00pm",
+        "closed": "Mar 16, 2023 4:00pm"
+      },
+      {
+        "trade_index": 959,
+        "opened": "Jan 3, 2023 1:00pm",
+        "closed": "Jan 3, 2023 4:00pm"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300"
+  }
+]

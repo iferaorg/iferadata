@@ -1,0 +1,386 @@
+[
+  {
+    "transport": "rows",
+    "coerce_to_decimal": false,
+    "repeat": 0,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.8550114060053602,
+      "fetch": 0.3019828690448776,
+      "convert": 0.19235608004964888,
+      "concat": 0.0003543639904819429,
+      "total": 1.3497826200327836
+    },
+    "raw_sample_types": {
+      "symbol": {
+        "str": 16
+      },
+      "datetime": {
+        "datetime": 16
+      },
+      "strike": {
+        "float": 16
+      },
+      "call_gex": {
+        "int": 16
+      },
+      "put_gex": {
+        "int": 16
+      }
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8193,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  },
+  {
+    "transport": "arrow",
+    "coerce_to_decimal": false,
+    "repeat": 0,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.9178079399862327,
+      "fetch": 0.256853730941657,
+      "convert": 0.03694679297041148,
+      "concat": 0.0004899490159004927,
+      "total": 1.2121712369844317
+    },
+    "raw_arrow_schema": {
+      "SYMBOL": "String",
+      "DATETIME": "Datetime(time_unit='ns', time_zone=None)",
+      "STRIKE": "Float64",
+      "CALL_GEX": "Float64",
+      "PUT_GEX": "Float64"
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8192,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  },
+  {
+    "transport": "rows",
+    "coerce_to_decimal": false,
+    "repeat": 1,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.9208271259558387,
+      "fetch": 0.29403211298631504,
+      "convert": 0.18890950188506395,
+      "concat": 0.00038971600588411093,
+      "total": 1.4042366729700007
+    },
+    "raw_sample_types": {
+      "symbol": {
+        "str": 16
+      },
+      "datetime": {
+        "datetime": 16
+      },
+      "strike": {
+        "float": 16
+      },
+      "call_gex": {
+        "int": 16
+      },
+      "put_gex": {
+        "int": 16
+      }
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8193,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  },
+  {
+    "transport": "arrow",
+    "coerce_to_decimal": false,
+    "repeat": 1,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.9327688139746897,
+      "fetch": 0.2524598490563221,
+      "convert": 0.037232851900625974,
+      "concat": 0.0002988309715874493,
+      "total": 1.2228344320319593
+    },
+    "raw_arrow_schema": {
+      "SYMBOL": "String",
+      "DATETIME": "Datetime(time_unit='ns', time_zone=None)",
+      "STRIKE": "Float64",
+      "CALL_GEX": "Float64",
+      "PUT_GEX": "Float64"
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8192,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  },
+  {
+    "transport": "rows",
+    "coerce_to_decimal": false,
+    "repeat": 2,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.8598528569564223,
+      "fetch": 0.2839113851659931,
+      "convert": 0.17553042923100293,
+      "concat": 0.0004043919616378844,
+      "total": 1.3197773599531502
+    },
+    "raw_sample_types": {
+      "symbol": {
+        "str": 16
+      },
+      "datetime": {
+        "datetime": 16
+      },
+      "strike": {
+        "float": 16
+      },
+      "call_gex": {
+        "int": 16
+      },
+      "put_gex": {
+        "int": 16
+      }
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8193,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  },
+  {
+    "transport": "arrow",
+    "coerce_to_decimal": false,
+    "repeat": 2,
+    "trades": 20,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.8813497090013698,
+      "fetch": 0.23977037804434076,
+      "convert": 0.03542298503452912,
+      "concat": 0.00026089500170201063,
+      "total": 1.1568685820093378
+    },
+    "raw_arrow_schema": {
+      "SYMBOL": "String",
+      "DATETIME": "Datetime(time_unit='ns', time_zone=None)",
+      "STRIKE": "Float64",
+      "CALL_GEX": "Float64",
+      "PUT_GEX": "Float64"
+    },
+    "frame_exact_equal": true,
+    "hash_sum": 6520872721560451507,
+    "max_abs_difference": {
+      "strike": 0.0,
+      "call_gex": 0.0,
+      "put_gex": 0.0
+    },
+    "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "trade_indices": [
+      0,
+      50,
+      101,
+      151,
+      202,
+      252,
+      303,
+      353,
+      404,
+      454,
+      505,
+      555,
+      606,
+      656,
+      707,
+      757,
+      808,
+      858,
+      909,
+      959
+    ],
+    "fetch_batch_size": 8192,
+    "prefetchrows": 8192,
+    "driver": "26.1.0",
+    "polars": "2.1.0",
+    "polars_threads": 4,
+    "polars_max_threads": "4",
+    "experiment": "guarded_hybrid_rows_vs_arrow"
+  }
+]

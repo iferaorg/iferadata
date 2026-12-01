@@ -1,0 +1,40 @@
+{
+  "date": "2026-11-13",
+  "symbol": "SPX",
+  "option_symbol": "SPXW",
+  "strikes_per_side": 50,
+  "independent_reference": {
+    "raw_contract_rows": 2034,
+    "aggregated_rows": 300,
+    "side_values_compared": 600,
+    "max_absolute_error": 4.76837158203125e-07,
+    "query_ms": 11.268041969742626
+  },
+  "entry_only": {
+    "rows": 100,
+    "median_ms": 7.087867008522153,
+    "samples_ms": [
+      7.15334399137646,
+      6.45556696690619,
+      7.087867008522153
+    ]
+  },
+  "three_minutes": {
+    "rows": 300,
+    "median_ms": 11.231950018554926,
+    "samples_ms": [
+      11.705512006301433,
+      10.263748990837485,
+      11.231950018554926
+    ]
+  },
+  "full_180_minutes": {
+    "rows": 18000,
+    "median_ms": 331.2179750064388,
+    "samples_ms": [
+      376.81342696305364,
+      325.92384796589613,
+      331.2179750064388
+    ]
+  }
+}

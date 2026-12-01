@@ -105,11 +105,29 @@ def _load_market(
     source: MarketDataSource | None,
     lookback_days: int,
     fill_daily_history: bool,
+    features: tuple[FeatureSpec, ...] = (),
+    mode: OptimizationMode | None = None,
 ) -> MarketData:
     """Dispose only connections owned by this facade, including on failure."""
     if source is not None:
         return source.load(data, lookback_days=lookback_days)
-    with OracleMarketDataSource(fill_daily_history=fill_daily_history) as oracle:
+    gex_options: dict[str, Any] = {}
+    if any(feature.needs_gex for feature in features):
+        gex_options = {
+            "load_gex": True,
+            "gex_strikes": max(
+                value
+                for feature in features
+                if feature.needs_gex
+                for name, value in feature.parameters.items()
+                if name.startswith("strikes")
+            ),
+        }
+        if mode == OptimizationMode.ENTRY_FILTER:
+            gex_options["gex_entry_only"] = True
+    with OracleMarketDataSource(
+        fill_daily_history=fill_daily_history, **gex_options
+    ) as oracle:
         return oracle.load(data, lookback_days=lookback_days)
 
 
@@ -280,8 +298,17 @@ def optimize_strategy_from_csv(
         market_data_source,
         lookback_days,
         any(feature.needs_daily_history for feature in features),
+        features,
+        selected_mode,
     )
-    prepared = prepare_strategy(data, market, features, selected_mode, exit_slippage)
+    prepared = prepare_strategy(
+        data,
+        market,
+        features,
+        selected_mode,
+        exit_slippage,
+        feature_device=(optimizer_parameters or {}).get("device"),
+    )
     best, evaluator, objectives, fitness = _evolve(
         prepared,
         selected_mode,

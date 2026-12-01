@@ -113,60 +113,124 @@ def _window_size(template: str, arguments: dict[str, Any]) -> int:
     return size
 
 
+class IndicatorContext:
+    """Share immutable daily and minute input arrays across one feature build.
+
+    Current OHLC and volume arrays are created lazily: completed-session-only
+    features do not require intraday OHLC fields. MFI's volume column is kept
+    separate from four-column indicator inputs.
+    """
+
+    def __init__(self, observations: pl.DataFrame, history: pl.DataFrame) -> None:
+        required = {"date", "open", "high", "low", "close"}
+        if not required <= set(history.columns):
+            raise ValueError(
+                f"Daily indicator history requires columns {sorted(required)}"
+            )
+        self._history = history.sort("date")
+        if self._history["date"].n_unique() != self._history.height:
+            raise ValueError("Daily indicator history must have unique session dates")
+        self._observations = observations
+        self._bars = (
+            self._history.select("open", "high", "low", "close")
+            .to_numpy()
+            .astype(np.float64)
+        )
+        history_dates = np.asarray(
+            self._history["date"].to_list(), dtype="datetime64[D]"
+        )
+        observation_dates = np.asarray(
+            observations["datetime"].dt.date().to_list(), dtype="datetime64[D]"
+        )
+        self._groups = tuple(
+            (
+                np.flatnonzero(observation_dates == session),
+                int(np.searchsorted(history_dates, session)),
+            )
+            for session in np.unique(observation_dates)
+        )
+        self._bars_with_volume: _indicators.FloatArray | None = None
+        self._current: _indicators.FloatArray | None = None
+        self._current_with_volume: _indicators.FloatArray | None = None
+
+    def _history_bars(self, volume: bool) -> _indicators.FloatArray:
+        """Add genuine historical volume only for calculators that require it."""
+        if not volume:
+            return self._bars
+        if self._bars_with_volume is None:
+            historical_volume = (
+                self._history["volume"].to_numpy().astype(np.float64)
+                if "volume" in self._history.columns
+                else np.full(self._history.height, np.nan)
+            )
+            self._bars_with_volume = np.column_stack((self._bars, historical_volume))
+        return self._bars_with_volume
+
+    def _current_bars(self, volume: bool) -> _indicators.FloatArray:
+        """Convert current partial bars once, leaving absent volume unknown."""
+        if self._current is None:
+            self._current = (
+                self._observations.select(
+                    "day_open", "day_high", "day_low", "underlying_price"
+                )
+                .to_numpy()
+                .astype(np.float64)
+            )
+        if not volume:
+            return self._current
+        if self._current_with_volume is None:
+            current_volume = (
+                self._observations["day_volume"].to_numpy().astype(np.float64)
+                if "day_volume" in self._observations.columns
+                else np.full(self._observations.height, np.nan)
+            )
+            self._current_with_volume = np.column_stack((self._current, current_volume))
+        return self._current_with_volume
+
+    def calculate(self, spec: FeatureSpec) -> _indicators.FloatArray:
+        """Advance the unchanged indicator kernels using shared causal inputs."""
+        volume = spec.template == "mfi"
+        bars = self._history_bars(volume)
+        values = np.full(self._observations.height, np.nan)
+        arguments = dict(spec.parameters)
+        days_ago = arguments.pop("days_ago", 0)
+        current_bars = (
+            self._current_bars(volume)
+            if not days_ago
+            else np.empty((0, bars.shape[1]), dtype=np.float64)
+        )
+        recursive = spec.template in {"adx", "macd"} | BOOLEAN_INDICATORS
+        for indices, prior_count in self._groups:
+            if days_ago:
+                end = max(0, prior_count - days_ago + 1)
+                if end:
+                    values[indices] = _daily_values(
+                        bars[None, :end], spec.template, arguments
+                    )[0]
+                continue
+            current = current_bars[indices]
+            if recursive:
+                values[indices] = _snapshot(
+                    bars[:prior_count], current, spec.template, arguments
+                )
+                continue
+            size = _window_size(spec.template, arguments)
+            preceding = bars[max(0, prior_count - size + 1) : prior_count]
+            previous = np.broadcast_to(preceding, (len(indices), *preceding.shape))
+            combined = np.concatenate((previous, current[:, None]), axis=1)
+            values[indices] = _daily_values(combined, spec.template, arguments)
+        return values
+
+
 def indicator_feature(
-    observations: pl.DataFrame, history: pl.DataFrame, spec: FeatureSpec
+    observations: pl.DataFrame,
+    history: pl.DataFrame,
+    spec: FeatureSpec,
+    *,
+    context: IndicatorContext | None = None,
 ) -> _indicators.FloatArray:
     """Use completed prior sessions and only the current minute's partial OHLCV."""
-    required = {"date", "open", "high", "low", "close"}
-    if not required <= set(history.columns):
-        raise ValueError(f"Daily indicator history requires columns {sorted(required)}")
-    history = history.sort("date")
-    if history["date"].n_unique() != history.height:
-        raise ValueError("Daily indicator history must have unique session dates")
-    fields = ["open", "high", "low", "close"]
-    current_fields = ["day_open", "day_high", "day_low", "underlying_price"]
-    if spec.template == "mfi":
-        if "volume" not in history.columns:
-            history = history.with_columns(pl.lit(float("nan")).alias("volume"))
-        if "day_volume" not in observations.columns:
-            observations = observations.with_columns(
-                pl.lit(float("nan")).alias("day_volume")
-            )
-        fields.append("volume")
-        current_fields.append("day_volume")
-    history_dates = np.asarray(history["date"].to_list(), dtype="datetime64[D]")
-    bars = history.select(fields).to_numpy().astype(np.float64)
-    observation_dates = np.asarray(
-        observations["datetime"].dt.date().to_list(), dtype="datetime64[D]"
+    selected = (
+        context if context is not None else IndicatorContext(observations, history)
     )
-    values = np.full(observations.height, np.nan)
-    arguments = dict(spec.parameters)
-    days_ago = arguments.pop("days_ago", 0)
-    current_bars = (
-        observations.select(current_fields).to_numpy().astype(np.float64)
-        if not days_ago
-        else np.empty((0, len(current_fields)), dtype=np.float64)
-    )
-    recursive = spec.template in {"adx", "macd"} | BOOLEAN_INDICATORS
-    for session in np.unique(observation_dates):
-        indices = np.flatnonzero(observation_dates == session)
-        prior_count = int(np.searchsorted(history_dates, session))
-        if days_ago:
-            end = max(0, prior_count - days_ago + 1)
-            if end:
-                values[indices] = _daily_values(
-                    bars[None, :end], spec.template, arguments
-                )[0]
-            continue
-        current = current_bars[indices]
-        if recursive:
-            values[indices] = _snapshot(
-                bars[:prior_count], current, spec.template, arguments
-            )
-            continue
-        size = _window_size(spec.template, arguments)
-        preceding = bars[max(0, prior_count - size + 1) : prior_count]
-        previous = np.broadcast_to(preceding, (len(indices), *preceding.shape))
-        combined = np.concatenate((previous, current[:, None]), axis=1)
-        values[indices] = _daily_values(combined, spec.template, arguments)
-    return values
+    return selected.calculate(spec)

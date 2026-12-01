@@ -1,0 +1,73 @@
+{
+  "experiment": "guarded_hybrid_rows_vs_arrow_four_polars_threads",
+  "decision": "reassess_with_full_range_transport_benchmark_before_adoption",
+  "reason": "Current guarded-hybrid query makes client conversion material: Arrow improved cohort total by 10.2 percent, compared with 2.3 percent on the earlier serial query.",
+  "rows_per_query": 355594,
+  "trades": 20,
+  "repetitions_per_transport": 3,
+  "warmups_per_transport": 1,
+  "coerce_to_decimal": false,
+  "polars_threads": 4,
+  "fetch_batch_size": 8192,
+  "prefetchrows": {
+    "rows": 8193,
+    "arrow": 8192
+  },
+  "all_frames_exactly_equal": true,
+  "frame_hash_sums": [
+    6520872721560451507
+  ],
+  "max_abs_difference": {
+    "strike": 0.0,
+    "call_gex": 0.0,
+    "put_gex": 0.0
+  },
+  "query_sha256": "c1ef71350c24976c0fa3ad0a9c44e217ee41b2bfbc91ba9ad6d7778fbed990a5",
+  "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+  "trade_indices": [
+    0,
+    50,
+    101,
+    151,
+    202,
+    252,
+    303,
+    353,
+    404,
+    454,
+    505,
+    555,
+    606,
+    656,
+    707,
+    757,
+    808,
+    858,
+    909,
+    959
+  ],
+  "driver": "26.1.0",
+  "polars": "2.1.0",
+  "median_seconds": {
+    "rows": {
+      "execute": 0.8598528569564223,
+      "fetch": 0.29403211298631504,
+      "convert": 0.18890950188506395,
+      "concat": 0.00038971600588411093,
+      "total": 1.3497826200327836
+    },
+    "arrow": {
+      "execute": 0.9178079399862327,
+      "fetch": 0.2524598490563221,
+      "convert": 0.03694679297041148,
+      "concat": 0.0002988309715874493,
+      "total": 1.2121712369844317
+    }
+  },
+  "cohort_total_reduction_percent": 10.195077415132925,
+  "raw_records_file": "strategy_preparation_arrow_hybrid.json",
+  "measurement_source_sha256": {
+    "ifera_preparation_arrow_hybrid_trial.py": "50f9848b6d1d80896f6d5afd47dd5ef21886005ba8ff9869eb50ccfe8534deef",
+    "ifera_preparation_decimal_trial.py": "23838c9737fa53cc694b1335c00b6b9b1cbafe8447216971a7b0b0233cdc804e"
+  }
+}

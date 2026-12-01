@@ -59,9 +59,16 @@ def apply_strategy_conditions(
         market_data_source,
         saved.lookback_days,
         any(feature.needs_daily_history for feature in saved.features),
+        saved.features,
+        saved.mode,
     )
     prepared = prepare_strategy(
-        data, market, saved.features, saved.mode, saved.exit_slippage
+        data,
+        market,
+        saved.features,
+        saved.mode,
+        saved.exit_slippage,
+        feature_device=device,
     )
     evaluator = StrategyEvaluator(
         prepared.tensors.to(selected_device),

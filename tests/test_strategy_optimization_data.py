@@ -201,6 +201,11 @@ def test_owned_engine_uses_safe_dsn_url_and_is_disposed(monkeypatch):
         url = factory.call_args.args[0]
         assert url.password == "p@ss/with:punctuation"
         assert url.query["dsn"] == "IFERA1"
+        factory.assert_called_once()
+        assert factory.call_args.kwargs == {
+            "pool_pre_ping": True,
+            "coerce_to_decimal": False,
+        }
     factory.return_value.dispose.assert_called_once()
 
 

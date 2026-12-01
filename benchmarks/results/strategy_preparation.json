@@ -1,0 +1,2733 @@
+[
+  {
+    "label": "baseline",
+    "stage": "full",
+    "total_seconds": 777.5052227450069,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02587717102142051,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.4657294320059009,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.019467622973024845,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.07224783295532688,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 26.73807768599363,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.8861793378600851,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 28.1829289040179,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 5.889284313016105,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 1.5797118442715146,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 8.758441483019851,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 527.7624098900123,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 46.8662376452703,
+        "calls": 2086
+      },
+      "oracle.gex.total": {
+        "seconds": 609.9104863420362,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.07253106398275122,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 648.3361080790055,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.03849089698633179,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.05139554402558133,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 16.9563786550425,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.06712297699414194,
+        "calls": 1
+      },
+      "trades.combinations": {
+        "seconds": 13.50655462272698,
+        "calls": 960
+      },
+      "trades.observations": {
+        "seconds": 38.228566256933846,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 10.31127899501007,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 7.189306351181585,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 3.8794999665697105,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 3.281073321006261,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 3.4447554646758363,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 3.331010157649871,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 4.1617932506487705,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 3.2539438185631298,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 3.784913432376925,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 3.771210086240899,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 3.3635131487390026,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 3.420094377710484,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 3.9488680591457523,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 3.292736740433611,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 63.60421306808712,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 128.65720995899756,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": null,
+    "source_sha256": {
+      "_data.py": "a98cf306432ad13cd74bd3d3f349ab815eba856ff04ccc7a88a2405ab1a9385c",
+      "_oracle_queries.py": "be5da541a1219afa5bfa23b4e8253864e315dff605d98afc4c297b71d06ec7ea",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "228e2d4baf8bcf261e278eb67c9ac0acea2e8fe15d0443b3f244f33db474d25f",
+      "_features.py": "3c25fe1664400052228cb3624e0dd32cfffef678c63d19e96b0b8ec0b7c449cf",
+      "_feature_indicators.py": "6ab01003f5072d5105d2c7f25493f0ad985ca7c0e45e47def461b4d97d12611b",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "indicator_context",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "prepare",
+    "total_seconds": 80.45973265502835,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.023249767953529954,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.4091747630154714,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.01816267002141103,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.016693136014509946,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.05262095789657906,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 16.90428499603877,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.06834110297495499,
+        "calls": 1
+      },
+      "trades.combinations": {
+        "seconds": 13.512589291029144,
+        "calls": 960
+      },
+      "trades.observations": {
+        "seconds": 40.0951057432103,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.6097093588323332,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.812362989934627,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6649690915364772,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.15197769668884575,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.3007118069799617,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15742090862477198,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9657736346707679,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.05033189454115927,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6360913102980703,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5516851512365974,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.13063732895534486,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.23642926337197423,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.238277506432496,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08670717617496848,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 12.933897600800265,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 79.94760558602866,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "a98cf306432ad13cd74bd3d3f349ab815eba856ff04ccc7a88a2405ab1a9385c",
+      "_oracle_queries.py": "be5da541a1219afa5bfa23b4e8253864e315dff605d98afc4c297b71d06ec7ea",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "228e2d4baf8bcf261e278eb67c9ac0acea2e8fe15d0443b3f244f33db474d25f",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "direct_pivot",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "full",
+    "total_seconds": 570.2521954679978,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02314254699740559,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.3935111250029877,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.02001888700760901,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.04472748696571216,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 17.465180614963174,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.8753028440405615,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 18.86931989400182,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 4.709825575991999,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 1.4045091221341863,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 7.245639957021922,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 385.37669378099963,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 47.30592359788716,
+        "calls": 2086
+      },
+      "oracle.gex.total": {
+        "seconds": 465.8564727019984,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.06021776900161058,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 493.18364806700265,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009880698984488845,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.05694561603013426,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 16.550626780022867,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.07210861297789961,
+        "calls": 1
+      },
+      "trades.combinations": {
+        "seconds": 13.631221116287634,
+        "calls": 960
+      },
+      "trades.observations": {
+        "seconds": 38.30134577630088,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.5715064707910642,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7824990148073994,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6514041696791537,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.1504819120746106,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.2951141339726746,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15500671113841236,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9344207416288555,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.05062029237160459,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6103370498749427,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5251722317771055,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12895470502553508,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.2315560772549361,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.23300437722355127,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08369292714633048,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 11.723135942826048,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 76.63088601100026,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "a98cf306432ad13cd74bd3d3f349ab815eba856ff04ccc7a88a2405ab1a9385c",
+      "_oracle_queries.py": "b7130cb79d1098d5a3ee13a91964c6f50c8c7e939f7a76c9113c997cff82c91a",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "228e2d4baf8bcf261e278eb67c9ac0acea2e8fe15d0443b3f244f33db474d25f",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "session_minute_partition",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "prepare",
+    "total_seconds": 71.48487684200518,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.0257011890062131,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.3764133299700916,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.018175400036852807,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009890689980238676,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.05077926203375682,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 16.36809867998818,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.07410454202909023,
+        "calls": 1
+      },
+      "trades.combinations": {
+        "seconds": 13.41851968166884,
+        "calls": 960
+      },
+      "trades.observations": {
+        "seconds": 31.790167972212657,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.5915904176654294,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7934970570495352,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6457278981106356,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.15085012459894642,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.3027964498032816,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15629490988794714,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9513608337729238,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.049201299145352095,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6205806993530132,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5542916633421555,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.129117094213143,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.23285189224407077,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.23276183247799054,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08547390322200954,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 12.786612137919292,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 71.00592223694548,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "a98cf306432ad13cd74bd3d3f349ab815eba856ff04ccc7a88a2405ab1a9385c",
+      "_oracle_queries.py": "b7130cb79d1098d5a3ee13a91964c6f50c8c7e939f7a76c9113c997cff82c91a",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "f889c89b9f3251ca372c4c293c5ef92468e05f12efab2bf950553097eebc3d6a",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "bulk_combination_quotes",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "prepare",
+    "total_seconds": 53.91268141102046,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.024070570012554526,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.40840970003046095,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.017092452966608107,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.026457038999069482,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.04855726409005001,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 15.795093381020706,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.07139315502718091,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.1376095520099625,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 14.793813890602905,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.5707155547570437,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.8004135197843425,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6521633968222886,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.14436830737395212,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.29461683495901525,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15377649973379448,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9400526791578159,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.04905340098775923,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6170482915476896,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5324206358636729,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12569283763878047,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.23343948944238946,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22918279911391437,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08481169037986547,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 12.64335975132417,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 53.39882847201079,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "4ac245cb4da87dc24d2dfea374e1408dc9e1a9a5b57704e37d96fd908b3e69ba",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "canonical_gex_prefixes",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "prepare",
+    "total_seconds": 42.34300417097984,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02426205202937126,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.4183904750389047,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.019924336986150593,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.03226019296562299,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.053308845905121416,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 4.006399141042493,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.0778175859595649,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.17803664098028094,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 14.841087816923391,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.5711235225899145,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.778931524255313,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6425794597598724,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.14802914415486157,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.29516731575131416,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15553292143158615,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9515921275597066,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.04887007357319817,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6201348946779035,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5096324454643764,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12577460950706154,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.23027307115262374,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22769095154944807,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08372666902141646,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 12.680091437883675,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 41.81711921497481,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "final_static_preprocessing",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "full",
+    "total_seconds": 131.57030503399437,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.030735909997019917,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.4284600100363605,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.02183851896552369,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.04263829399133101,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 2.996554815035779,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.35835961799602956,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 3.6460331749985926,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 4.547394955996424,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 0.4365931899519637,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 5.289822182036005,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 55.098576142045204,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 14.419049294723663,
+        "calls": 2086
+      },
+      "oracle.gex.total": {
+        "seconds": 79.5006227719714,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.06106343399733305,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 89.68718913098564,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.010398200014606118,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.04882958304369822,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 4.5904867190402,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.08139614900574088,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.1558379459893331,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 14.864115843956824,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.5573500653845258,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7787619989248924,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6398500411887653,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.14842537243384868,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.292959000042174,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15525704063475132,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9371679403120652,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.048724025196861476,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6095774610294029,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5172444370691665,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.1267630482907407,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.2265382026671432,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22958374134032056,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08287525968626142,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 11.7029696116806,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 41.40114808600629,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "polars_threads_4",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 4
+    },
+    "stage": "prepare",
+    "total_seconds": 22.465105839946773,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02464218798559159,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.2910060969879851,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.005338068003766239,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009871981979813427,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.04841688700253144,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 4.209937584004365,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.04791441099951044,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.08883669704664499,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 4.310603129444644,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.20143222308252,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.8055382270831615,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6557418051525019,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.14501061430200934,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.2934352118172683,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.1573533657938242,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9586547987419181,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.04966276534833014,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.6219389183097519,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.512195109622553,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12790026934817433,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.2325890110223554,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22660911304410547,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08317812834866345,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 10.846842045953963,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 22.094229197013192,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "polars_threads_1",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 1
+    },
+    "stage": "prepare",
+    "total_seconds": 21.667295182007365,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.023507461010012776,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.21453182701952755,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.0025583349633961916,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009306070976890624,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.04659957787953317,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 6.676193441962823,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.051620910002384335,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.24432552297366783,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 2.569442513573449,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 0.9835946520324796,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7908993918681517,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6637758842553012,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.14639278600225225,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.2941488698706962,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15739195013884455,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9636663760757074,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.04949874436715618,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.627957541262731,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.5299274921999313,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12752756325062364,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.23287314974004403,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22581702296156436,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08246459852671251,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 10.24191315396456,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 21.336498695018236,
+        "calls": 1
+      }
+    },
+    "query_rows": {},
+    "market_cache": "/tmp/ifera-prep-market",
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "final_polars_threads_4",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 4
+    },
+    "stage": "full",
+    "total_seconds": 111.57068692700705,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02359293698100373,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.2774532660259865,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.005373966007027775,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.05906935298116878,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 3.2275966249872,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.36193345388164744,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 3.865876534022391,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 4.498845666996203,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 0.4304503310704604,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 5.218916294979863,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 55.76193635899108,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 14.368874183506705,
+        "calls": 2086
+      },
+      "oracle.gex.total": {
+        "seconds": 79.81052826403175,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.05137476499658078,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 90.17710453399923,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009817174985073507,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.0501667819917202,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 3.7913917020196095,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.058452199038583785,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.09771890303818509,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 4.174241555389017,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.1709459504927509,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7733194116735831,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6352432520361617,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.1417193390079774,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.2867183462367393,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.15346584224607795,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.9172307351254858,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.046411738730967045,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.5959172411821783,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.48570909787667915,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12223889719462022,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.2203728155582212,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.21313900512177497,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.07945558510255069,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 10.462305817112792,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 21.08657280402258,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "d0edcc299a335aae1fdfe33802b874940cf3e81794dc203dd4d3847b1f829792",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "final_gex_arrow_threads_4",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 4
+    },
+    "stage": "full",
+    "total_seconds": 114.35636080801487,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.024136660038493574,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.27699144900543615,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.00488557800417766,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.04038238199427724,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 19.631554383027833,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.3387948111630976,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 20.227890816982836,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 4.3188650029478595,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 0.3892703110468574,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 4.970519072026946,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 51.94554857799085,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 12.72773326432798,
+        "calls": 2085
+      },
+      "oracle.gex.total": {
+        "seconds": 66.59144247195218,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.05028099799528718,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 92.99183795996942,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009681345021817833,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.05221793503733352,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 3.9624206430162303,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.06295196700375527,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.11276051896857098,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 4.152716268203221,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.1438331999816,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7535136768128723,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6162693139049225,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.13881112006492913,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.27940039528766647,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.14805664942832664,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.8970388071611524,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.04658600135007873,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.5926125476835296,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.4737036217120476,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.12041514663724229,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.22249665710842237,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.22097297274740413,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.08077536901691929,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 10.285297925700434,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 21.05759553797543,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "898c83ea62859b99336337e5910a1dea4fc8d910da1b6976c1e893ddb146cf9f",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  },
+  {
+    "label": "final_gex_arrow_default",
+    "versions": {
+      "python": "3.13.15",
+      "numpy": "2.5.4",
+      "polars": "2.1.0",
+      "torch": "2.15.0+cu132",
+      "oracledb": "26.1.0",
+      "polars_threads": 16
+    },
+    "stage": "full",
+    "total_seconds": 128.87641502195038,
+    "timings_are_inclusive": true,
+    "evolution_started": false,
+    "boundary": "_evolve entry before EA construction and final tensor transfer",
+    "portfolio": "pf_005_exp",
+    "strategy": "AftPC2_raw",
+    "mode": "combined",
+    "start_date": "2023-01-03",
+    "end_date": "2026-11-12",
+    "lookback_days": 400,
+    "features": 65,
+    "trades": 960,
+    "observations": 172800,
+    "market_rows": {
+      "underlying": 427440,
+      "options": 345600,
+      "daily_history": 149,
+      "gex": 17078042
+    },
+    "stages": {
+      "load_features": {
+        "seconds": 0.02244433801388368,
+        "calls": 1
+      },
+      "load_strategy": {
+        "seconds": 0.43089931400027126,
+        "calls": 1
+      },
+      "select_strategy_dates": {
+        "seconds": 0.018466955982148647,
+        "calls": 1
+      },
+      "oracle.connect": {
+        "seconds": 0.03964566101785749,
+        "calls": 1
+      },
+      "oracle.underlying.execute": {
+        "seconds": 18.869752364000306,
+        "calls": 1
+      },
+      "oracle.underlying.fetch": {
+        "seconds": 0.34869816002901644,
+        "calls": 74
+      },
+      "oracle.underlying.total": {
+        "seconds": 19.480105720984284,
+        "calls": 1
+      },
+      "oracle.options.execute": {
+        "seconds": 4.096645548008382,
+        "calls": 1
+      },
+      "oracle.options.fetch": {
+        "seconds": 0.4090079069137573,
+        "calls": 44
+      },
+      "oracle.options.total": {
+        "seconds": 4.779985662957188,
+        "calls": 1
+      },
+      "oracle.gex.execute": {
+        "seconds": 49.446740934974514,
+        "calls": 1
+      },
+      "oracle.gex.fetch": {
+        "seconds": 12.634444442926906,
+        "calls": 2085
+      },
+      "oracle.gex.total": {
+        "seconds": 64.27489484002581,
+        "calls": 1
+      },
+      "daily_history.complete": {
+        "seconds": 0.059207460028119385,
+        "calls": 1
+      },
+      "load_market": {
+        "seconds": 89.78887007199228,
+        "calls": 1
+      },
+      "events.load": {
+        "seconds": 0.009729265992064029,
+        "calls": 1
+      },
+      "events.flags": {
+        "seconds": 0.04912848613457754,
+        "calls": 13
+      },
+      "gex.features": {
+        "seconds": 4.20854247699026,
+        "calls": 1
+      },
+      "underlying.history": {
+        "seconds": 0.07298125099623576,
+        "calls": 1
+      },
+      "trades.combinations.bulk": {
+        "seconds": 0.1502100970246829,
+        "calls": 1
+      },
+      "trades.observations": {
+        "seconds": 13.874749978713226,
+        "calls": 960
+      },
+      "features.indicator.underlying_above_ma": {
+        "seconds": 1.469237141602207,
+        "calls": 2880
+      },
+      "features.indicator.ma_comparison": {
+        "seconds": 0.7312130541540682,
+        "calls": 1920
+      },
+      "features.indicator.macd_above_signal": {
+        "seconds": 0.6006364725762978,
+        "calls": 960
+      },
+      "features.indicator.rsi": {
+        "seconds": 0.1394132231362164,
+        "calls": 960
+      },
+      "features.indicator.stoch": {
+        "seconds": 0.2783408643445,
+        "calls": 960
+      },
+      "features.indicator.cci": {
+        "seconds": 0.1453840336180292,
+        "calls": 960
+      },
+      "features.indicator.adx": {
+        "seconds": 0.8891079687164165,
+        "calls": 960
+      },
+      "features.indicator.momentum": {
+        "seconds": 0.0475595619645901,
+        "calls": 960
+      },
+      "features.indicator.macd": {
+        "seconds": 0.5708950940170325,
+        "calls": 960
+      },
+      "features.indicator.stoch_rsi": {
+        "seconds": 0.47733016387792304,
+        "calls": 960
+      },
+      "features.indicator.williams_r": {
+        "seconds": 0.11970860586734489,
+        "calls": 960
+      },
+      "features.indicator.ultimate": {
+        "seconds": 0.21541826939210296,
+        "calls": 960
+      },
+      "features.indicator.mfi": {
+        "seconds": 0.2142994234454818,
+        "calls": 960
+      },
+      "features.indicator.chande": {
+        "seconds": 0.07818840019172058,
+        "calls": 960
+      },
+      "features.build": {
+        "seconds": 10.955079911334906,
+        "calls": 960
+      },
+      "prepare_strategy": {
+        "seconds": 38.61514192103641,
+        "calls": 1
+      }
+    },
+    "query_rows": {
+      "oracle.underlying": 597448,
+      "oracle.options": 345600,
+      "oracle.gex": 17078042
+    },
+    "market_cache": null,
+    "comparison": {
+      "tensors": {
+        "entry_features": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_features": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "entry_ignored": {
+          "exact": true,
+          "shape": [
+            960,
+            65
+          ]
+        },
+        "exit_ignored": {
+          "exact": true,
+          "shape": [
+            171840,
+            65
+          ]
+        },
+        "exit_trades": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "exit_ror": {
+          "exact": true,
+          "shape": [
+            171840
+          ]
+        },
+        "original_ror": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        },
+        "trade_days": {
+          "exact": true,
+          "shape": [
+            960
+          ]
+        }
+      },
+      "exit_accounting_equal": true
+    },
+    "source_sha256": {
+      "_data.py": "898c83ea62859b99336337e5910a1dea4fc8d910da1b6976c1e893ddb146cf9f",
+      "_oracle_queries.py": "9c9db3044e81514191186ef00f5455fb3fc58856eb55d8f0b4c59a09d1d5195d",
+      "_daily_history.py": "9b3d0b7f8924aedd143d690de72140619baf45f559e5f25a85ce7add88d365bc",
+      "_yahoo_history.py": "b7254735c27e167d48b9987e49be221e5656214c65ef88f5f24395a62aca3922",
+      "_preparation.py": "fac69a3d9004143b517a471bbd6048e12836c7ae2b659ab5e52e79177147e02d",
+      "_features.py": "0971534658dc529c22c72f3d86d8e447a523c621c08a854075a958bbdc6bdfdc",
+      "_feature_indicators.py": "67bb0ee3ecf44cf3f6fa3fe562988fed50348cabc152d3f9978c0b29866956ac",
+      "_indicators.py": "84a8dcbd3b61955edc2840e40d125d311c444a49e6f8e38942790e233967d786",
+      "_gex.py": "f389f26de397bd7532a3eae3226f3aad0e83eda4ce0799b1db2dcf2a6c7b11d7",
+      "_events.py": "7a6fd75d3a3853709808ef969e185a9bfa1d3a5621c98d5875aef2fcaa852dca",
+      "optimizer.py": "e399b908ede22465e2c78a8adc7a88ae4af77f53a89b25d6e30d3c0e24678dbc",
+      "feature_templates.yaml": "9cd7b37ad9b4568fb2b1faf5bd29368773b7442702f35db64dd9e7bd32d2c8a2",
+      "default_features.yaml": "14ad5b1a70be22a1ba02af40ef5ca1429ab530b490b6bfa82a24b1f6b75ebbe6"
+    }
+  }
+]

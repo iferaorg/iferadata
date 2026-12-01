@@ -1,0 +1,1877 @@
+[
+  {
+    "variant": "pivot_baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.610433052002918,
+      "fetch": 0.3087720900657587,
+      "convert": 0.19515372201567516,
+      "total": 4.116624704969581,
+      "client_sort": 0.017250398988835514,
+      "total_with_sort": 4.133875103958417
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.6578933770069852,
+      "fetch": 0.3001425890251994,
+      "convert": 0.19333258201368153,
+      "total": 4.15295211301418,
+      "client_sort": 0.016334999003447592,
+      "total_with_sort": 4.169287112017628
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_baseline",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.626289170992095,
+      "fetch": 0.3028462409856729,
+      "convert": 0.1820411558728665,
+      "total": 4.113511509960517,
+      "client_sort": 0.016381649998947978,
+      "total_with_sort": 4.129893159959465
+    },
+    "source_sha256": "1c8fa23231508d02c7ee0709fa022f9a8844ac064718f45cc7bc18eab48a2fe7",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 5.946878549992107,
+      "fetch": 0.3229927529464476,
+      "convert": 0.19310204382054508,
+      "total": 6.46493322000606,
+      "client_sort": 0.01722924498608336,
+      "total_with_sort": 6.482162464992143
+    },
+    "source_sha256": "2e33e17519f168924689e952aead8a0d90035a8ef13cad909cf77fc96b45939a",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.63329079200048,
+      "fetch": 0.29255059419665486,
+      "convert": 0.18408586457371712,
+      "total": 4.111141005996615,
+      "client_sort": 0.016280344978440553,
+      "total_with_sort": 4.127421350975055
+    },
+    "source_sha256": "2e33e17519f168924689e952aead8a0d90035a8ef13cad909cf77fc96b45939a",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_hints",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.6206808899878524,
+      "fetch": 0.32773058308521286,
+      "convert": 0.18213607801590115,
+      "total": 4.132410648977384,
+      "client_sort": 0.016690437973011285,
+      "total_with_sort": 4.149101086950395
+    },
+    "source_sha256": "2e33e17519f168924689e952aead8a0d90035a8ef13cad909cf77fc96b45939a",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_orderby",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.1137459630263038,
+      "fetch": 3.9010395233053714,
+      "convert": 0.18837509769946337,
+      "total": 4.204960520029999,
+      "client_sort": 0.02452991297468543,
+      "total_with_sort": 4.229490433004685
+    },
+    "source_sha256": "ecfcfac4269453062cf8ddc20096330a85f702aef40f4e49bf182ed875fdb176",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_orderby",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.09918702900176868,
+      "fetch": 3.947703857673332,
+      "convert": 0.18694033002248034,
+      "total": 4.235679926001467,
+      "client_sort": 0.025096661993302405,
+      "total_with_sort": 4.260776587994769
+    },
+    "source_sha256": "ecfcfac4269453062cf8ddc20096330a85f702aef40f4e49bf182ed875fdb176",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_no_orderby",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 0.09943734697299078,
+      "fetch": 3.906279672810342,
+      "convert": 0.19052379101049155,
+      "total": 4.198026711994316,
+      "client_sort": 0.025556384003721178,
+      "total_with_sort": 4.223583095998038
+    },
+    "source_sha256": "ecfcfac4269453062cf8ddc20096330a85f702aef40f4e49bf182ed875fdb176",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_stopkey",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 2.8801219830056652,
+      "fetch": 0.30200354009866714,
+      "convert": 0.18783453677315265,
+      "total": 3.372478257981129,
+      "client_sort": 0.016447774949483573,
+      "total_with_sort": 3.3889260329306126
+    },
+    "source_sha256": "aeb33f05544d693e2aba60d2f0d7d1f26d7e453c49df99ac36381a2186a7881d",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_stopkey",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 2.867640948970802,
+      "fetch": 0.2974982039886527,
+      "convert": 0.1866664039553143,
+      "total": 3.3534337489982136,
+      "client_sort": 0.016558799950871617,
+      "total_with_sort": 3.369992548949085
+    },
+    "source_sha256": "aeb33f05544d693e2aba60d2f0d7d1f26d7e453c49df99ac36381a2186a7881d",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_stopkey",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 2.878295030037407,
+      "fetch": 0.28863299411023036,
+      "convert": 0.18203852395527065,
+      "total": 3.3510293310391717,
+      "client_sort": 0.01722801401047036,
+      "total_with_sort": 3.368257345049642
+    },
+    "source_sha256": "aeb33f05544d693e2aba60d2f0d7d1f26d7e453c49df99ac36381a2186a7881d",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_oi_first",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 0,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.6467387919547036,
+      "fetch": 0.3099666699417867,
+      "convert": 0.19408968882635236,
+      "total": 4.1520971289719455,
+      "client_sort": 0.01653949700994417,
+      "total_with_sort": 4.16863662598189
+    },
+    "source_sha256": "2daf1bc6056668c056c8a1b95edc0a91c8975ffca5e0d2486a004ebc503bd1ed",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_oi_first",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 1,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.8035180380102247,
+      "fetch": 0.3173764138482511,
+      "convert": 0.19417961779981852,
+      "total": 4.317407398018986,
+      "client_sort": 0.016536429000552744,
+      "total_with_sort": 4.333943827019539
+    },
+    "source_sha256": "2daf1bc6056668c056c8a1b95edc0a91c8975ffca5e0d2486a004ebc503bd1ed",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  },
+  {
+    "variant": "pivot_oi_first",
+    "kind": "gex",
+    "start": "2023-01-01",
+    "end": "2026-11-12",
+    "trades": 20,
+    "repeat": 2,
+    "rows": 355594,
+    "seconds": {
+      "execute": 3.707752749964129,
+      "fetch": 0.2949423632235266,
+      "convert": 0.19248806982068345,
+      "total": 4.197398299991619,
+      "client_sort": 0.015857386984862387,
+      "total_with_sort": 4.213255686976481
+    },
+    "source_sha256": "2daf1bc6056668c056c8a1b95edc0a91c8975ffca5e0d2486a004ebc503bd1ed",
+    "client_sort_applied": true,
+    "hash_sum": 6520872721560451507,
+    "sample_trades": [
+      {
+        "trade_index": 0,
+        "opened": "2026-11-12T13:00:00",
+        "closed": "2026-11-12T16:00:00"
+      },
+      {
+        "trade_index": 50,
+        "opened": "2026-09-02T13:00:00",
+        "closed": "2026-09-02T16:00:00"
+      },
+      {
+        "trade_index": 101,
+        "opened": "2026-06-22T13:00:00",
+        "closed": "2026-06-22T16:00:00"
+      },
+      {
+        "trade_index": 151,
+        "opened": "2026-04-09T13:00:00",
+        "closed": "2026-04-09T16:00:00"
+      },
+      {
+        "trade_index": 202,
+        "opened": "2026-01-26T13:00:00",
+        "closed": "2026-01-26T16:00:00"
+      },
+      {
+        "trade_index": 252,
+        "opened": "2025-11-07T13:00:00",
+        "closed": "2025-11-07T16:00:00"
+      },
+      {
+        "trade_index": 303,
+        "opened": "2025-08-26T13:00:00",
+        "closed": "2025-08-26T16:00:00"
+      },
+      {
+        "trade_index": 353,
+        "opened": "2025-06-12T13:00:00",
+        "closed": "2025-06-12T16:00:00"
+      },
+      {
+        "trade_index": 404,
+        "opened": "2025-03-28T13:00:00",
+        "closed": "2025-03-28T16:00:00"
+      },
+      {
+        "trade_index": 454,
+        "opened": "2025-01-15T13:00:00",
+        "closed": "2025-01-15T16:00:00"
+      },
+      {
+        "trade_index": 505,
+        "opened": "2024-10-28T13:00:00",
+        "closed": "2024-10-28T16:00:00"
+      },
+      {
+        "trade_index": 555,
+        "opened": "2024-08-16T13:00:00",
+        "closed": "2024-08-16T16:00:00"
+      },
+      {
+        "trade_index": 606,
+        "opened": "2024-06-03T13:00:00",
+        "closed": "2024-06-03T16:00:00"
+      },
+      {
+        "trade_index": 656,
+        "opened": "2024-03-21T13:00:00",
+        "closed": "2024-03-21T16:00:00"
+      },
+      {
+        "trade_index": 707,
+        "opened": "2024-01-08T13:00:00",
+        "closed": "2024-01-08T16:00:00"
+      },
+      {
+        "trade_index": 757,
+        "opened": "2023-10-24T13:00:00",
+        "closed": "2023-10-24T16:00:00"
+      },
+      {
+        "trade_index": 808,
+        "opened": "2023-08-11T13:00:00",
+        "closed": "2023-08-11T16:00:00"
+      },
+      {
+        "trade_index": 858,
+        "opened": "2023-05-30T13:00:00",
+        "closed": "2023-05-30T16:00:00"
+      },
+      {
+        "trade_index": 909,
+        "opened": "2023-03-16T13:00:00",
+        "closed": "2023-03-16T16:00:00"
+      },
+      {
+        "trade_index": 959,
+        "opened": "2023-01-03T13:00:00",
+        "closed": "2023-01-03T16:00:00"
+      }
+    ],
+    "input_csv_sha256": "7ba7c791ebd6d34fb566963dafda54a4eedd4234ea5f9702c840a5cad0b2b300",
+    "exact_saved_frame_equal": true,
+    "synthetic_sql_edge_cases_passed": true
+  }
+]
