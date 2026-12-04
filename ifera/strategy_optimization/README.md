@@ -51,7 +51,8 @@ print(result.conditions_yaml)
 ```
 
 Constructor hyperparameters and `max_population`/`generations` belong in
-`optimizer_parameters`; feature counts are inferred. The returned result includes
+`optimizer_parameters`. Feature counts and initial restriction requirements
+follow from the selected features and mode. The returned result includes
 the optimizer result tensors, selected features, winning trades, complete daily
 calendar, allocation-adjusted statistics, capital allocation fraction, objective
 and fitness histories, export path, and plot.
@@ -121,6 +122,18 @@ exclude entry-only features from exit evaluation and exit-only features from
 entry evaluation. A single combined conjunction therefore provides an entry
 filter with no early-exit clauses.
 
+In early exit and combined mode, each exit clause starts with at least one
+exit-only restriction that survives threshold rounding. This applies to the
+initial population when the feature file includes an exit-only feature.
+Evolution can then add or remove restrictions.
+
+Set `"missing_exit_only_penalty": 2.0` in `optimizer_parameters` to halve a
+candidate's complexity-adjusted fitness when any active exit clause has
+applicable restrictions but no exit-only restriction. The divisor applies
+once per candidate and uses rounded thresholds. Inactive clauses, entry
+clauses, and fully unrestricted exit clauses are exempt. The default is
+`1.0`, which leaves the fitness unchanged. The raw metric score is preserved.
+
 Entry is evaluated at its minute snapshot. Exits are evaluated at each whole
 minute strictly after entry and strictly before the recorded close; the first
 matching minute wins. Complete simultaneous leg quotes are required for exit
@@ -158,23 +171,28 @@ features:
     template: rsi
     days: 14
     days_ago: 0
+    min_value: 20
+    max_value: 80
   return_on_risk:
     template: ror_pct
 ```
 
-Template metadata is package-owned and cannot be overridden by a custom features
-file. Boolean features are placed first automatically; continuous observations
-are clipped and normalized to [0, 1] without rounding. Adding a calculator
-involves registering it in `_features.py` and declaring its metadata in
-`feature_templates.yaml`. No code is evaluated from YAML.
+Continuous feature instances can override `min_value` and `max_value`
+independently. An omitted bound inherits the template's value. The resulting
+bounds must be finite, with the minimum strictly below the maximum. These
+bounds govern normalization, threshold rounding, and saved rules. Boolean
+features retain their 0/1 bounds and are placed first automatically.
+Continuous observations are clipped and normalized to [0, 1] without
+rounding. To add a calculator, register it in `_features.py` and declare
+its metadata in `feature_templates.yaml`. No code is evaluated from YAML.
 
 Continuous templates may declare a positive, finite `granularity` in original
 feature units. Thresholds are rounded to the nearest multiple of this value,
-using ties-to-even, and clipped to the template's minimum/maximum before entry
+using ties-to-even, and clipped to the feature's minimum/maximum before entry
 or exit decisions and objective calculation. Complexity penalties, returned
 winning bounds, and condition printouts use the same effective rounded rules.
 Exact normalized 0/1 endpoints retain their unrestricted-tail meaning, including
-when a template's minimum or maximum is not itself a grid point. Observations
+when a feature's minimum or maximum falls between grid points. Observations
 are never rounded. Omitting `granularity` or setting it to `null` disables
 threshold rounding; Boolean templates do not accept it.
 
@@ -514,10 +532,10 @@ changes are rejected. Active conjunctions are never deleted, deactivated,
 reordered, or moved between entry and exit; removing a clause's final restriction
 leaves an active `TRUE` clause.
 
-Each trial uses the same metric, rounded rule evaluation, and Boolean/continuous
-complexity penalties as evolution. Removing a restriction can therefore improve
-penalized fitness while reducing the raw objective. With zero complexity
-penalties, a redundant restriction with an unchanged objective is retained.
+Each trial uses the same metric, rounded rule evaluation, and fitness penalties
+as evolution, including `missing_exit_only_penalty`. Removing a restriction can
+improve penalized fitness while reducing the raw objective. A redundant
+restriction stays in place if removing it leaves fitness unchanged.
 Conditions, exported trades, allocation, and statistics all use the refined
 winner.
 

@@ -6,6 +6,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
+import sys
 from typing import Any, Protocol
 
 import matplotlib.pyplot as plt
@@ -47,9 +48,26 @@ StrategyMetric = Callable[[Tensor], Tensor]
 
 
 class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
-    """Penalize effective rounded predicates while evolving continuous genomes."""
+    """Initialize exit predicates and score effective rounded rules."""
 
-    def __init__(self, features: tuple[FeatureSpec, ...], **parameters: Any) -> None:
+    def __init__(
+        self,
+        features: tuple[FeatureSpec, ...],
+        *,
+        mode: OptimizationMode | str = OptimizationMode.ENTRY_FILTER,
+        missing_exit_only_penalty: float = 1.0,
+        **parameters: Any,
+    ) -> None:
+        if (
+            isinstance(missing_exit_only_penalty, bool)
+            or not isinstance(missing_exit_only_penalty, (int, float))
+            or not 1 <= missing_exit_only_penalty <= sys.float_info.max
+        ):
+            raise ValueError("missing_exit_only_penalty must be finite and at least 1")
+        if "initial_required_features" in parameters:
+            raise ValueError(
+                "Initial feature requirements are determined by strategy mode"
+            )
         boolean_count = sum(feature.kind == "bool" for feature in features)
         super().__init__(
             num_boolean_features=boolean_count,
@@ -57,12 +75,59 @@ class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
             **parameters,
         )
         self._round_bounds = ThresholdRounder(features, self.device)
+        selected_mode = OptimizationMode(mode)
+        if selected_mode == OptimizationMode.ENTRY_FILTER:
+            self._exit_start = self.max_conjunctions
+        elif selected_mode == OptimizationMode.COMBINED:
+            self._exit_start = (self.max_conjunctions + 1) // 2
+        else:
+            self._exit_start = 0
+        self._missing_exit_only_penalty = float(missing_exit_only_penalty)
+        exit_only = [feature.category == "exit" for feature in features]
+        self._exit_only = torch.tensor(exit_only, dtype=torch.bool, device=self.device)
+        self._exit_applicable = torch.tensor(
+            [feature.category in ("any", "exit") for feature in features],
+            dtype=torch.bool,
+            device=self.device,
+        )
+        if self._exit_start < self.max_conjunctions and any(exit_only):
+            slots = torch.arange(self.max_conjunctions, device=self.device)
+            self._set_initial_required_features(
+                (slots >= self._exit_start)[:, None] & self._exit_only
+            )
+
+    def _initial_restrictions(self, bounds: Tensor) -> Tensor:
+        """Require an exit atom that remains restricted after rounding."""
+        return super()._initial_restrictions(self._round_bounds(bounds))
 
     def complexity(
         self, bounds: Tensor, active_conjunctions: Tensor
     ) -> tuple[Tensor, Tensor]:
         """Count restrictions after rounding, including newly unrestricted tails."""
         return super().complexity(self._round_bounds(bounds), active_conjunctions)
+
+    def fitness(
+        self, objective_values: Tensor, bounds: Tensor, active_conjunctions: Tensor
+    ) -> Tensor:
+        """Divide fitness once when an active exit clause lacks an exit-only atom."""
+        if (
+            self._missing_exit_only_penalty == 1.0
+            or self._exit_start == bounds.shape[1]
+        ):
+            return super().fitness(objective_values, bounds, active_conjunctions)
+        rounded = self._round_bounds(bounds)
+        boolean, continuous = super().complexity(rounded, active_conjunctions)
+        scores = self._complexity_adjusted_fitness(
+            objective_values, boolean, continuous
+        )
+        exit_bounds = rounded[:, self._exit_start :]
+        restricted = (exit_bounds[..., 0] > 0) | (exit_bounds[..., 1] < 1)
+        deficient = (
+            active_conjunctions[:, self._exit_start :]
+            & (restricted & self._exit_applicable).any(dim=-1)
+            & ~(restricted & self._exit_only).any(dim=-1)
+        ).any(dim=-1)
+        return torch.where(deficient, scores / self._missing_exit_only_penalty, scores)
 
     def _simplification_bounds(self, bounds: Tensor) -> Tensor:
         """Simplify only restrictions that remain after threshold rounding."""
@@ -149,7 +214,7 @@ def _evolve(
     generations = options.pop("generations", 100)
     options.setdefault("objective_batch_size", 32)
     options["simplify"] = True
-    optimizer = _StrategyDNFOptimizer(prepared.features, **options)
+    optimizer = _StrategyDNFOptimizer(prepared.features, mode=mode, **options)
     evaluator = StrategyEvaluator(
         prepared.tensors.to(optimizer.device),
         prepared.features,
@@ -227,12 +292,19 @@ def optimize_strategy_from_csv(
 
     Reads ``DATA_FOLDER/results/portfolios/{portfolio_name}/{strategy_name}.csv``.
     ``optimizer_parameters`` accepts EvolutionaryDNFOptimizer constructor options
-    except feature counts, plus ``generations`` and ``max_population``. Its device
+    except feature counts and initial feature requirements, plus ``generations``,
+    ``max_population``, and ``missing_exit_only_penalty``. Its device
     defaults to CUDA when available. Final greedy simplification is always
     enabled, including when options request ``simplify=False``. Combined mode
     assigns the first ceil(C/2)
     conjunction slots to entry and the remainder to exits; irrelevant categories
     are ignored within each phase. Empty/inactive DNFs evaluate false.
+
+    Exit clauses start with an effective exit-only restriction when such a
+    feature is configured. The optional ``missing_exit_only_penalty`` is a finite
+    divisor of at least 1. It divides fitness once if any active exit clause
+    has an effective restriction but none on an exit-only feature. The default
+    1.0 leaves fitness unaffected.
 
     ``metric`` receives percentage RoR shaped (candidates, all market days), with
     zero for no-trade days. Slippage is an adverse number of option price points

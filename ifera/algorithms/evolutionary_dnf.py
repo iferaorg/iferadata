@@ -184,9 +184,13 @@ class EvolutionaryDNFOptimizer:
     conflicting Boolean mutations resolve randomly to true or false. Independent
     clause toggles use ``conjunction_mutation_rate``.
 
-    Initial conjunctions are enabled with ``initial_conjunction_probability``;
-    atoms with ``initial_atom_probability``. With features present, each random
-    conjunction gets at least one atom. FALSE and TRUE are also seeded explicitly.
+    ``initial_conjunction_probability`` and ``initial_atom_probability`` control
+    the random seeds, with at least one atom per random clause if features exist.
+    Constant FALSE and TRUE seeds are used when the initialization options permit.
+    The Boolean ``initial_required_features`` matrix uses shape
+    ``(max_conjunctions, features)`` and Boolean-first order. Every marked slot,
+    including inactive and seeded slots, starts with one or more marked atoms.
+    Evolution may remove them.
     At least one elite and one offspring survive each update. ``survival_rate``
     controls the fraction of cached elites; selection uses ``tournament_size``.
 
@@ -248,6 +252,7 @@ class EvolutionaryDNFOptimizer:
         objective_bytes_per_candidate: int = 0,
         max_memory_bytes: Optional[int] = None,
         simplify: bool = False,
+        initial_required_features: Optional[Tensor] = None,
     ) -> None:
         parameters = locals().copy()
         parameters.pop("self")
@@ -285,6 +290,8 @@ class EvolutionaryDNFOptimizer:
         if self.device.type not in ("cpu", "cuda"):
             raise ValueError("device must be CPU or CUDA")
         self.num_features = num_boolean_features + num_continuous_features
+        self._initial_required_features: Optional[Tensor] = None
+        self._set_initial_required_features(initial_required_features)
         self._genome_bytes = max_conjunctions * (self.num_features * 8 + 1)
         self._workspace_bytes = max(256, self._genome_bytes * 32 + tournament_size * 48)
         self._evaluation_callback: Optional[EvaluationCallback] = None
@@ -460,18 +467,62 @@ class EvolutionaryDNFOptimizer:
         upper[..., : self.num_boolean_features] = boolean
         return torch.stack((lower, upper), -1)
 
+    def _set_initial_required_features(self, mask: Optional[Tensor]) -> None:
+        """Validate and own an optional Boolean eligibility matrix for initialization."""
+        if mask is not None and (
+            not isinstance(mask, Tensor)
+            or mask.dtype != torch.bool
+            or mask.shape != (self.max_conjunctions, self.num_features)
+        ):
+            raise ValueError(
+                "initial_required_features needs a Boolean tensor of slot × feature shape"
+            )
+        self._initial_required_features = (
+            mask.to(self.device, copy=True)
+            if mask is not None and bool(mask.any())
+            else None
+        )
+
+    def _initial_restrictions(self, bounds: Tensor) -> Tensor:
+        """Identify effective restrictions before unrestricted atoms are cleared."""
+        return (bounds[..., 0] > 0) | (bounds[..., 1] < 1)
+
+    def _require_initial_atoms(
+        self,
+        bounds: Tensor,
+        restricted: Tensor,
+        mask: Tensor,
+        forced: Tensor,
+        rolls: Tensor,
+    ) -> None:
+        """Supply an eligible restriction to each selected slot that lacks one."""
+        available = self._initial_restrictions(bounds) & mask
+        required = mask.any(-1, keepdim=True)
+        missing = ~(available & restricted).any(-1, keepdim=True)
+        pool = torch.where(available.any(-1, keepdim=True), available, mask)
+        chosen = rolls.masked_fill_(~pool, -1).argmax(-1, keepdim=True)
+        chosen = torch.where(required, chosen, forced)
+        restricted.scatter_(-1, chosen, restricted.gather(-1, chosen) | missing)
+        # An exact endpoint remains restricted even when projection erased every
+        # sampled eligible interval. [0, 0] is valid for either feature kind.
+        needs_endpoint = required & missing & ~available.gather(-1, chosen)
+        pair_index = chosen[..., None].expand(-1, -1, -1, 2)
+        pairs = bounds.gather(-2, pair_index).masked_fill_(needs_endpoint[..., None], 0)
+        bounds.scatter_(-2, pair_index, pairs)
+
     def _initialize(self, population: _Population, generator: torch.Generator) -> None:
         """Fill candidates in batches, then pin flags or seed constant masks."""
+        mask = self._initial_required_features
         offset = 0
         while offset < population.size:
             size = self._batch_limit(
                 population.size - offset, population.nbytes, self._workspace_bytes
             )
             bounds = self._random_bounds(size, generator)
-            restricted = (
-                torch.rand(bounds.shape[:-1], device=self.device, generator=generator)
-                < self.initial_atom_probability
+            rolls = torch.rand(
+                bounds.shape[:-1], device=self.device, generator=generator
             )
+            restricted = rolls < self.initial_atom_probability
             if self.num_features:
                 forced = torch.randint(
                     self.num_features,
@@ -479,7 +530,10 @@ class EvolutionaryDNFOptimizer:
                     device=self.device,
                     generator=generator,
                 )
-                restricted.scatter_(-1, forced, True)
+                if mask is None:
+                    restricted.scatter_(-1, forced, True)
+                else:
+                    self._require_initial_atoms(bounds, restricted, mask, forced, rolls)
             bounds[..., 0].masked_fill_(~restricted, 0)
             bounds[..., 1].masked_fill_(~restricted, 1)
             population.bounds[offset : offset + size] = bounds
@@ -500,8 +554,9 @@ class EvolutionaryDNFOptimizer:
             population.active[0] = False
             population.active[1] = False
             population.active[1, 0] = True
-        population.bounds[1, ..., 0] = 0
-        population.bounds[1, ..., 1] = 1
+        clear = slice(None) if mask is None else (~mask.any(-1)).nonzero().flatten()
+        population.bounds[1, clear, ..., 0] = 0
+        population.bounds[1, clear, ..., 1] = 1
 
     def _initial_population(self, size: int, generator: torch.Generator) -> _Population:
         """Keep partially initialized buffers out of allocator retry tracebacks."""
@@ -533,6 +588,12 @@ class EvolutionaryDNFOptimizer:
     ) -> Tensor:
         """Divide raw objective values by one plus weighted syntactic complexity."""
         boolean, continuous = self.complexity(bounds, active_conjunctions)
+        return self._complexity_adjusted_fitness(objective_values, boolean, continuous)
+
+    def _complexity_adjusted_fitness(
+        self, objective_values: Tensor, boolean: Tensor, continuous: Tensor
+    ) -> Tensor:
+        """Score candidates using restriction counts already computed for their bounds."""
         denominator = (
             1.0
             + self.boolean_complexity_penalty * boolean.to(torch.float64)

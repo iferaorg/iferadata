@@ -8,6 +8,7 @@ from datetime import date
 import math
 from numbers import Real
 from pathlib import Path
+import sys
 from typing import Any
 
 import numpy as np
@@ -246,8 +247,34 @@ def _validate_event(parameters: Mapping[str, Any]) -> None:
         raise ValueError("event_day.days must be an integer in [-10, 10]")
 
 
+def _normalization_bounds(
+    name: str, kind: str, metadata: Mapping[str, Any]
+) -> tuple[float, float]:
+    """Validate the resolved bounds in the float representation used at runtime."""
+    if kind == "continuous" and not {"min_value", "max_value"} <= metadata.keys():
+        raise ValueError(f"Feature {name} requires min_value and max_value")
+    minimum, maximum = metadata.get("min_value", 0.0), metadata.get("max_value", 1.0)
+    if any(
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not -sys.float_info.max <= value <= sys.float_info.max
+        for value in (minimum, maximum)
+    ):
+        raise ValueError(f"Feature {name} normalization bounds must be finite numbers")
+    minimum, maximum = float(minimum), float(maximum)
+    if minimum >= maximum or (kind == "bool" and (minimum, maximum) != (0, 1)):
+        raise ValueError(f"Feature {name} requires increasing normalization bounds")
+    if not math.isfinite(maximum - minimum):
+        raise ValueError(f"Feature {name} normalization range must be finite")
+    return minimum, maximum
+
+
 def _feature_spec(
-    name: str, definition: object, templates: dict[str, Any]
+    name: str,
+    definition: object,
+    templates: dict[str, Any],
+    *,
+    allow_bound_overrides: bool = False,
 ) -> FeatureSpec:
     """Resolve and validate a configured instance against its template."""
     if not name.strip():
@@ -269,6 +296,11 @@ def _feature_spec(
         raise ValueError(
             f"Template {template} contains unknown fields: {sorted(unknown)}"
         )
+    if allow_bound_overrides:
+        metadata = metadata.copy()
+        for bound in ("min_value", "max_value"):
+            if bound in instance:
+                metadata[bound] = instance.pop(bound)
     declared_parameters = metadata.get("parameters", [])
     instance = {**_PARAMETER_DEFAULTS.get(template, {}), **instance}
     if not isinstance(declared_parameters, list) or set(declared_parameters) != set(
@@ -285,18 +317,7 @@ def _feature_spec(
         raise ValueError(f"{template} requires Boolean type")
     if template not in _BOOLEAN_TEMPLATES and kind != "continuous":
         raise ValueError(f"{template} requires continuous type")
-    if kind == "continuous" and not {"min_value", "max_value"} <= set(metadata):
-        raise ValueError(f"Feature {name} requires min_value and max_value")
-    minimum, maximum = metadata.get("min_value", 0.0), metadata.get("max_value", 1.0)
-    if any(
-        isinstance(value, bool)
-        or not isinstance(value, (int, float))
-        or not math.isfinite(value)
-        for value in (minimum, maximum)
-    ):
-        raise ValueError(f"Feature {name} normalization bounds must be finite numbers")
-    if minimum >= maximum or (kind == "bool" and (minimum, maximum) != (0, 1)):
-        raise ValueError(f"Feature {name} requires increasing normalization bounds")
+    minimum, maximum = _normalization_bounds(name, kind, metadata)
     required_category = (
         "entry"
         if template in ("position_premium", "position_risk", "position_reward_risk")
@@ -314,8 +335,8 @@ def _feature_spec(
         kind,
         category,
         template,
-        float(minimum),
-        float(maximum),
+        minimum,
+        maximum,
         instance,
         metadata.get("granularity"),
     )
@@ -326,7 +347,8 @@ def load_features(path: Path | str | None = None) -> tuple[FeatureSpec, ...]:
 
     Templates are package-owned metadata in ``feature_templates.yaml``. A user
     file contains only ``features`` referencing those templates; only explicitly
-    listed feature instances are included.
+    listed feature instances are included. Instances can override their bounds
+    with ``min_value`` and ``max_value``.
     """
     template_path = Path(__file__).with_name("feature_templates.yaml")
     with template_path.open(encoding="utf-8") as stream:
@@ -349,7 +371,8 @@ def load_features(path: Path | str | None = None) -> tuple[FeatureSpec, ...]:
     if not definitions:
         raise ValueError("At least one feature must be configured")
     specs = [
-        _feature_spec(name, value, templates) for name, value in definitions.items()
+        _feature_spec(name, value, templates, allow_bound_overrides=True)
+        for name, value in definitions.items()
     ]
     return tuple(sorted(specs, key=lambda spec: spec.kind != "bool"))
 

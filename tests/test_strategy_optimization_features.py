@@ -112,6 +112,57 @@ def test_custom_subset_inherits_package_owned_templates(tmp_path):
     assert result[:, 1].tolist() == pytest.approx([0.08, 0.08])
 
 
+@pytest.mark.parametrize(
+    "overrides,bounds,normalized",
+    [
+        ({"min_value": 400}, (400, 10000), [0.0, 400 / 9600]),
+        ({"max_value": 1000}, (0, 1000), [0.2, 0.8]),
+        ({"min_value": 300, "max_value": 700}, (300, 700), [0.0, 1.0]),
+    ],
+)
+def test_custom_feature_bounds_override_only_that_instance(
+    tmp_path, overrides, bounds, normalized
+):
+    path = tmp_path / "features.yaml"
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "features": {
+                    "risk": {"template": "position_risk", **overrides},
+                    "unmodified": {"template": "position_risk"},
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    specs = load_features(path)
+    assert (specs[0].min_value, specs[0].max_value) == bounds
+    assert (specs[1].min_value, specs[1].max_value) == (0, 10000)
+    assert specs[0].parameters == {}
+    assert specs[0].granularity == 1
+    observations = _observations().with_columns(pl.Series("risk", [200.0, 800.0]))
+    result = build_features(observations, pl.DataFrame(), specs)
+    assert result[:, 0].tolist() == pytest.approx(normalized)
+    assert result[:, 1].tolist() == pytest.approx([0.02, 0.08])
+
+
+def test_resolved_feature_rejects_bounds_in_calculator_parameters():
+    with pytest.raises(ValueError, match="requires parameters"):
+        _features._feature_spec(
+            "risk",
+            {"template": "position_risk", "min_value": 400},
+            {
+                "position_risk": {
+                    "type": "continuous",
+                    "category": "entry",
+                    "min_value": 0,
+                    "max_value": 10000,
+                    "parameters": [],
+                }
+            },
+        )
+
+
 def test_packaged_templates_and_feature_instances_are_separate_yaml_files():
     directory = Path(_features.__file__).parent
     templates = yaml.safe_load(
@@ -278,6 +329,58 @@ def test_boolean_template_rejects_nonnull_granularity():
         (
             {"features": {"x": {"template": "time", "granularity": 30}}},
             "requires parameters",
+        ),
+        (
+            {"features": {"x": {"template": "position_risk", "min_value": 10000}}},
+            "increasing normalization bounds",
+        ),
+        (
+            {"features": {"x": {"template": "time", "max_value": float("inf")}}},
+            "bounds must be finite numbers",
+        ),
+        (
+            {"features": {"x": {"template": "time", "max_value": 10**400}}},
+            "bounds must be finite numbers",
+        ),
+        (
+            {
+                "features": {
+                    "x": {
+                        "template": "time",
+                        "min_value": 2**53,
+                        "max_value": 2**53 + 1,
+                    }
+                }
+            },
+            "increasing normalization bounds",
+        ),
+        (
+            {
+                "features": {
+                    "x": {
+                        "template": "time",
+                        "min_value": -1e308,
+                        "max_value": 1e308,
+                    }
+                }
+            },
+            "normalization range must be finite",
+        ),
+        (
+            {"features": {"x": {"template": "time", "min_value": None}}},
+            "bounds must be finite numbers",
+        ),
+        (
+            {"features": {"x": {"template": "time", "min_value": False}}},
+            "bounds must be finite numbers",
+        ),
+        (
+            {
+                "features": {
+                    "x": {"template": "is_day", "day": "Monday", "max_value": 2}
+                }
+            },
+            "normalization bounds",
         ),
         ({"features": {"x": {"template": "time"}}, "unknown": {}}, "accepts only"),
     ],
