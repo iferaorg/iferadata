@@ -14,6 +14,7 @@ setup(
     package_data={
         "ifera.strategy_optimization": [
             "default_features.yaml",
+            "default_strike_grid.yaml",
             "feature_templates.yaml",
         ]
     },

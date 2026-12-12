@@ -1,4 +1,4 @@
-"""Evolve entry filters and minute exit rules for single options strategies."""
+"""Optimize entry filters, minute exit rules and strike selection for options."""
 
 # pyright: reportUnsupportedDunderAll=false
 # pylint: disable=undefined-all-variable
@@ -19,8 +19,20 @@ _LAZY_EXPORTS = {
     "EventYear": ("._event_sources", "EventYear"),
     "EventCalendarError": ("._event_sources", "EventCalendarError"),
     "OracleMarketDataSource": ("._data", "OracleMarketDataSource"),
+    "optimize_strike_selection_from_csv": (
+        ".strike_optimizer",
+        "optimize_strike_selection_from_csv",
+    ),
+    "StrikeOptimizationResult": (".strike_optimizer", "StrikeOptimizationResult"),
+    "StrikeGridConfiguration": (".strike_optimizer", "StrikeGridConfiguration"),
+    "StrikeStrategyType": ("._strike_selection", "StrikeStrategyType"),
+    "StrikeMethod": ("._strike_config", "StrikeMethod"),
+    "OracleStrikeMarketDataSource": ("._strike_data", "OracleStrikeMarketDataSource"),
+    "StrikeEntryMarket": ("._strike_data", "StrikeEntryMarket"),
+    "StrikeMarketDataSource": ("._strike_data", "StrikeMarketDataSource"),
     "annualized_return": (".metrics", "annualized_return"),
     "sortino": (".metrics", "sortino"),
+    "sharpe": (".metrics", "sharpe"),
     "return_over_add": (".metrics", "return_over_add"),
     "return_over_add_with_limit": (".metrics", "return_over_add_with_limit"),
     "with_scarcity_penalty": (".metrics", "with_scarcity_penalty"),

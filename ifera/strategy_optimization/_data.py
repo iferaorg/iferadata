@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 import json
@@ -318,6 +319,41 @@ def _fetch_frame(
     return pl.concat(chunks) if chunks else pl.DataFrame(schema=schema)
 
 
+def _configured_oracle_engine() -> Engine:
+    """Create an engine from the shared strategy market-data configuration."""
+    if not all(
+        (settings.IFERA_DB_USER, settings.IFERA_DB_PASSWORD, settings.IFERA_DSN)
+    ):
+        raise ValueError("Configure IFERA_DB_USER, IFERA_DB_PASSWORD and IFERA_DSN")
+    return create_engine(
+        URL.create(
+            "oracle+oracledb",
+            username=settings.IFERA_DB_USER,
+            password=settings.IFERA_DB_PASSWORD,
+            query={"dsn": settings.IFERA_DSN},
+        ),
+        pool_pre_ping=True,
+        coerce_to_decimal=False,
+    )
+
+
+@contextmanager
+def _oracle_cursor(
+    engine: Engine,
+) -> Iterator[tuple[oracledb.Connection, oracledb.Cursor]]:
+    """Configure one bulk-fetch Oracle cursor and close it on every exit."""
+    with engine.connect() as connection:
+        native = cast(oracledb.Connection, connection.connection.dbapi_connection)
+        cursor = native.cursor()
+        try:
+            cursor.arraysize = _FETCH_ROWS
+            cursor.prefetchrows = _FETCH_ROWS + 1
+            cursor.setinputsizes(requests=oracledb.DB_TYPE_CLOB)
+            yield native, cursor
+        finally:
+            cursor.close()
+
+
 def _gex_requests(data: StrategyData, strikes: int, entry_only: bool) -> str:
     """Request same-expiry chain snapshots once per trade, without history bars."""
     requests = []
@@ -378,24 +414,7 @@ class OracleMarketDataSource:
         self._load_gex = load_gex
         self._gex_strikes = gex_strikes
         self._gex_entry_only = gex_entry_only
-        if engine is None:
-            if not all(
-                (settings.IFERA_DB_USER, settings.IFERA_DB_PASSWORD, settings.IFERA_DSN)
-            ):
-                raise ValueError(
-                    "Configure IFERA_DB_USER, IFERA_DB_PASSWORD and IFERA_DSN"
-                )
-            engine = create_engine(
-                URL.create(
-                    "oracle+oracledb",
-                    username=settings.IFERA_DB_USER,
-                    password=settings.IFERA_DB_PASSWORD,
-                    query={"dsn": settings.IFERA_DSN},
-                ),
-                pool_pre_ping=True,
-                coerce_to_decimal=False,
-            )
-        self.engine = engine
+        self.engine = _configured_oracle_engine() if engine is None else engine
 
     def __enter__(self) -> OracleMarketDataSource:
         return self
@@ -413,69 +432,61 @@ class OracleMarketDataSource:
         validate_lookback_days(lookback_days)
         history_requests, option_requests = _requests(data, lookback_days)
         gex = None
-        with self.engine.connect() as connection:
-            native = cast(oracledb.Connection, connection.connection.dbapi_connection)
-            cursor = native.cursor()
-            try:
-                cursor.arraysize = _FETCH_ROWS
-                cursor.prefetchrows = _FETCH_ROWS + 1
-                cursor.setinputsizes(requests=oracledb.DB_TYPE_CLOB)
-                underlying = _fetch_frame(
-                    native, cursor, UNDERLYING_SQL, history_requests, _UNDERLYING_SCHEMA
-                ).filter(pl.col("price").is_not_null())
-                underlying = underlying.unique(
-                    subset=["symbol", "datetime"], keep="first", maintain_order=True
-                ).sort("symbol", "datetime")
-                expected = set(data.trades["symbol"].to_list())
-                missing = expected - set(underlying["symbol"].unique().to_list())
-                if missing:
-                    raise ValueError(
-                        "No underlying minute history or option root for "
-                        + ", ".join(sorted(missing))
-                    )
-                options = (
-                    _fetch_frame(
-                        native, cursor, OPTION_SQL, option_requests, _OPTION_SCHEMA
-                    )
-                    .with_columns(
-                        pl.when(pl.col("right").str.to_lowercase().str.starts_with("c"))
-                        .then(pl.lit("call"))
-                        .otherwise(pl.lit("put"))
-                        .alias("right")
-                    )
-                    .sort("trade_index", "datetime", "right", "strike", "direction")
+        with _oracle_cursor(self.engine) as (native, cursor):
+            underlying = _fetch_frame(
+                native, cursor, UNDERLYING_SQL, history_requests, _UNDERLYING_SCHEMA
+            ).filter(pl.col("price").is_not_null())
+            underlying = underlying.unique(
+                subset=["symbol", "datetime"], keep="first", maintain_order=True
+            ).sort("symbol", "datetime")
+            expected = set(data.trades["symbol"].to_list())
+            missing = expected - set(underlying["symbol"].unique().to_list())
+            if missing:
+                raise ValueError(
+                    "No underlying minute history or option root for "
+                    + ", ".join(sorted(missing))
                 )
-                absent = set(data.trades["trade_index"].to_list()) - set(
-                    options["trade_index"].unique().to_list()
+            options = (
+                _fetch_frame(
+                    native, cursor, OPTION_SQL, option_requests, _OPTION_SCHEMA
                 )
-                if absent:
-                    descriptions = "; ".join(
-                        f"trade {trade['trade_index']} "
-                        f"(date={trade['opened'].date().isoformat()}, "
-                        f"symbol={trade['symbol']}, "
-                        f"opened={trade['opened'].isoformat(sep=' ')}, "
-                        f"closed={trade['closed'].isoformat(sep=' ')}, "
-                        f"expiration={trade['expiration'].isoformat()})"
-                        for trade in data.trades.filter(
-                            pl.col("trade_index").is_in(sorted(absent))
-                        )
-                        .sort("trade_index")
-                        .iter_rows(named=True)
+                .with_columns(
+                    pl.when(pl.col("right").str.to_lowercase().str.starts_with("c"))
+                    .then(pl.lit("call"))
+                    .otherwise(pl.lit("put"))
+                    .alias("right")
+                )
+                .sort("trade_index", "datetime", "right", "strike", "direction")
+            )
+            absent = set(data.trades["trade_index"].to_list()) - set(
+                options["trade_index"].unique().to_list()
+            )
+            if absent:
+                descriptions = "; ".join(
+                    f"trade {trade['trade_index']} "
+                    f"(date={trade['opened'].date().isoformat()}, "
+                    f"symbol={trade['symbol']}, "
+                    f"opened={trade['opened'].isoformat(sep=' ')}, "
+                    f"closed={trade['closed'].isoformat(sep=' ')}, "
+                    f"expiration={trade['expiration'].isoformat()})"
+                    for trade in data.trades.filter(
+                        pl.col("trade_index").is_in(sorted(absent))
                     )
-                    raise ValueError(
-                        f"No option quotes for {descriptions}; source={data.path.name}"
-                    )
-                if self._load_gex:
-                    gex = _fetch_frame(
-                        native,
-                        cursor,
-                        GEX_SQL,
-                        _gex_requests(data, self._gex_strikes, self._gex_entry_only),
-                        _GEX_SCHEMA,
-                        use_arrow=self._owns_engine,
-                    ).sort("symbol", "datetime", "strike")
-            finally:
-                cursor.close()
+                    .sort("trade_index")
+                    .iter_rows(named=True)
+                )
+                raise ValueError(
+                    f"No option quotes for {descriptions}; source={data.path.name}"
+                )
+            if self._load_gex:
+                gex = _fetch_frame(
+                    native,
+                    cursor,
+                    GEX_SQL,
+                    _gex_requests(data, self._gex_strikes, self._gex_entry_only),
+                    _GEX_SCHEMA,
+                    use_arrow=self._owns_engine,
+                ).sort("symbol", "datetime", "strike")
         daily_history = (
             complete_daily_history(data, underlying, lookback_days)
             if self._fill_daily_history

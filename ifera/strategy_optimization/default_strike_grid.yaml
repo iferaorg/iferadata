@@ -1,0 +1,44 @@
+# Each list can mix explicit numbers with inclusive {start, stop, step} ranges.
+# Percentage values are percentage points. Delta values are absolute magnitudes.
+# Second-leg delta choices are restricted relative to the first-leg delta.
+first_leg:
+  credit:
+    delta:
+      - {start: 0.02, stop: 0.50, step: 0.01}
+    percent:
+      - {start: -0.50, stop: -0.01, step: 0.01}
+    std30:
+      - {start: -0.50, stop: -0.01, step: 0.01}
+  debit:
+    delta:
+      - {start: 0.50, stop: 0.98, step: 0.01}
+    percent:
+      - {start: 0.01, stop: 0.50, step: 0.01}
+    std30:
+      - {start: 0.01, stop: 0.50, step: 0.01}
+second_leg:
+  credit:
+    delta:
+      - {start: 0.01, stop: 0.49, step: 0.01}
+    percent: &second_percent
+      - {start: 0.01, stop: 0.50, step: 0.01}
+    offset: &second_offset
+      - {start: 5, stop: 40, step: 5}
+  debit:
+    delta:
+      - {start: 0.51, stop: 0.99, step: 0.01}
+    percent: *second_percent
+    offset: *second_offset
+# Use null to disable the stop or target as a separate grid choice.
+stop_loss:
+  - {start: -500, stop: -200, step: 25}
+  - {start: -200, stop: -100, step: 10}
+  - {start: -100, stop: -5, step: 5}
+  - null
+profit_target:
+  - {start: 5, stop: 100, step: 5}
+  - {start: 100, stop: 200, step: 10}
+  - {start: 200, stop: 500, step: 25}
+  - {start: 500, stop: 1000, step: 50}
+  - {start: 1000, stop: 1500, step: 100}
+  - null

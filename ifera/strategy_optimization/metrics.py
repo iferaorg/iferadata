@@ -16,8 +16,8 @@ from numbers import Real
 import torch
 from torch import Tensor
 
-from ifera.allocation._capital_allocation_drawdown import negative_rms_drawdown
-
+from ifera.allocation._capital_allocation_drawdown import negative_rms_drawdown_base
+    
 _MIN_OBJECTIVE = 1e-6
 
 
@@ -81,12 +81,22 @@ def _sortino(returns: Tensor, annualization_periods: int) -> Tensor:
         )
     )
 
+def _sharpe(returns: Tensor, annualization_periods: int) -> Tensor:
+    """Compute Sharpe using only graph-compatible tensor arithmetic."""
+    numerator = returns.mean(dim=1) * annualization_periods
+    denominator = returns.std(dim=1) * math.sqrt(annualization_periods)
+    return _positive(
+        torch.where(
+            numerator < 0.0,
+            numerator,
+            numerator / denominator.clamp_min(_MIN_OBJECTIVE),
+        )
+    )
 
 def _return_over_add(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute ADD on new log-return storage, leaving the caller's input intact."""
     numerator = returns.mean(dim=1) * annualization_periods
-    log_returns = (returns / 100.0).clamp_min(-1.0).log1p()
-    denominator = negative_rms_drawdown(log_returns, dim=1).abs() * 100.0
+    denominator = negative_rms_drawdown_base(returns, dim=1).abs() * 100.0
     return _positive(
         torch.where(
             numerator < 0.0,
@@ -105,8 +115,7 @@ def _return_over_add_with_limit(
 ) -> Tensor:
     """Apply the configured ADD floor and jump using the shared drawdown routine."""
     numerator = returns.mean(dim=1) * annualization_periods
-    log_returns = (returns / 100.0).clamp_min(-1.0).log1p()
-    denominator = negative_rms_drawdown(log_returns, dim=1).abs() * 100.0
+    denominator = negative_rms_drawdown_base(returns, dim=1).abs() * 100.0
     if penalty_multiplier != 1.0:
         denominator = torch.where(
             denominator > add_limit, denominator * penalty_multiplier, denominator
@@ -135,6 +144,13 @@ def _sortino_with_validity(
 ) -> tuple[Tensor, Tensor]:
     """Fuse the finite-input reduction with Sortino arithmetic."""
     return _sortino(returns, annualization_periods), torch.isfinite(returns).all()
+
+
+def _sharpe_with_validity(
+    returns: Tensor, annualization_periods: int
+) -> tuple[Tensor, Tensor]:
+    """Fuse the finite-input reduction with Sharpe arithmetic."""
+    return _sharpe(returns, annualization_periods), torch.isfinite(returns).all()
 
 
 def _return_over_add_with_validity(
@@ -172,6 +188,7 @@ _compiled_annualized_return = torch.compile(
     _annualized_return_with_validity, dynamic=True
 )
 _compiled_sortino = torch.compile(_sortino_with_validity, dynamic=True)
+_compiled_sharpe = torch.compile(_sharpe_with_validity, dynamic=True)
 _compiled_return_over_add = torch.compile(_return_over_add_with_validity, dynamic=True)
 _compiled_return_over_add_with_limit = torch.compile(
     _return_over_add_with_limit_with_validity, dynamic=True
@@ -217,6 +234,10 @@ def sortino(returns: Tensor, *, annualization_periods: int = 252) -> Tensor:
     A zero downside deviation is floored at ``1e-6`` percentage points.
     """
     return _compute_metric(returns, annualization_periods, _sortino, _compiled_sortino)
+
+def sharpe(returns: Tensor, *, annualization_periods: int = 252) -> Tensor:
+    """Return annualized Sharpe plus one, using zero as the risk-free rate."""
+    return _compute_metric(returns, annualization_periods, _sharpe, _compiled_sharpe)
 
 
 def return_over_add(returns: Tensor, *, annualization_periods: int = 252) -> Tensor:

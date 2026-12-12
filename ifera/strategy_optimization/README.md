@@ -67,6 +67,113 @@ sessions, and missing trade-minute data raises an error. The indicator lookback
 extends before the selected start and may precede Oracle's loaded history;
 missing daily bars can be supplied by Yahoo as described below.
 
+## Strike selection grid search
+
+`optimize_strike_selection_from_csv` reads the `Opened`, `Symbol`, and
+`Type` columns from a strategy CSV. It builds new positions from the entry
+minute's 0DTE chain and compares strike methods, stop losses, and profit targets.
+Use a single strategy type per file, with at most one entry per market day.
+Supported types are short put spread, short call spread, long put spread,
+long call spread, long put, and long call. The CSV can use compact types like
+`shortputspread`. Half-day entries are skipped, and half days remain in the
+metric calendar with zero return.
+
+```python
+from datetime import date
+
+from ifera.strategy_optimization import (
+    optimize_strike_selection_from_csv,
+    return_over_add,
+)
+
+winner = optimize_strike_selection_from_csv(
+    "pf_005_exp",
+    "AftPC2_raw",
+    start_date=date(2026, 11, 2),
+    metric=return_over_add,
+    # config_file="strike_grid.yaml",
+    # output_csv="optimized_strikes.csv",
+)
+print(winner.first_leg, winner.second_leg, winner.stop_loss, winner.profit_target)
+print(len(winner.winning_configurations), winner.winning_configurations[:5])
+print(winner.objective_value, winner.trades)
+```
+
+The result's `winning_configurations` sequence lists every configuration with
+the exact highest objective, in grid order. Each record contains both strike
+methods and its stop and target settings. The top-level settings, trade ledger,
+daily percentage RoR, and optional `output_csv` describe the first configuration
+in that sequence. Custom metrics receive a floating tensor shaped
+`(candidates, market days)` with zero for days without trades. The optimizer
+uses CUDA when available. Use `device="cpu"` to choose CPU and `batch_size`
+to cap the number of candidate rows per metric call.
+
+Set `min_win_rate` or `max_win_rate` to filter each strike, stop, and
+target combination before scoring. Both are optional inclusive fractions from
+0 to 1. A win is a filled trade with strictly positive P/L after slippage.
+Breakeven trades count toward the denominator, and skipped trades and idle
+sessions are excluded. The result's `evaluated` count includes paths scored
+by the metric. The search raises an error if every path misses the bounds.
+
+The packaged [default grid](default_strike_grid.yaml) covers both credit and
+debit strategies. A custom grid can list individual values and inclusive
+`{start, stop, step}` ranges together. Duplicate numbers are consolidated and
+sorted within each method. Use YAML `null` to disable a stop or target.
+Percentages use percentage points, so `0.1` means 0.1%.
+
+```yaml
+first_leg:
+  credit:
+    delta: [{start: 0.2, stop: 0.4, step: 0.05}]
+    percent: [-0.1]
+    std30: [-0.25]
+second_leg:
+  credit:
+    delta: [0.1, 0.2]
+    offset: [5, 10, 15]
+    std30: [-0.1, 0.1, 0.25]
+stop_loss: [{start: -200, stop: -100, step: 25}, -50, null]
+profit_target: [25, 50, 75, null]
+```
+
+First-leg `percent` and `std30` targets offset the underlying price in the
+call direction, with the sign reversed for puts. `std30` uses the sample
+standard deviation of the last 30 close-to-close percentage changes, which
+requires 31 completed market closes. The configured multiplier scales that
+percentage offset from the current underlying price. Second-leg `percent`
+offsets the first strike by a percentage of the underlying price. `offset`
+does the same in fixed price points and requires an exact listed strike.
+Second-leg `std30` pairs only with first-leg `std30`. Both use the current
+underlying as their reference price. The second multiplier must be strictly
+greater than the first, placing the second target farther out of the money
+for calls and puts. Add a `std30` list under the matching `second_leg` credit
+or debit group in a custom grid to enable it.
+
+Second-leg `delta` is available only with a first-leg delta. Put delta targets
+reverse sign. The first leg must be strictly more in the money for every
+spread. On normally ordered debit chains, the configured higher second-leg
+delta targets generally fail this check. Percent and exact-offset wings remain
+available. Single-leg strategies ignore the second-leg dimension.
+
+Entry filters require positive leg bids and a positive spread bid. The position
+midpoint before slippage must exceed `min_mid_price` (0.10) and be at most
+`max_mid_price` (100.0). The bid/ask spread must be at most
+`max_bid_ask_spread` (2.00). A strike selection is excluded if its fraction
+of skipped full-day trades exceeds `max_invalid_fraction` (0.20). The entry
+mid is adjusted by `entry_slippage`, in option price points for the whole
+position. The filled premium determines maximum risk and the stop and target
+thresholds. Debit stops must exceed -100%, and credit targets must be below
+100%.
+
+Stops and targets trigger at the first eligible minute after entry, using
+simultaneous mid quotes. Missing minutes cannot trigger an exit. The fill
+includes adverse `stop_loss_slippage` or `profit_taking_slippage`, both in
+whole-position price points. Without a trigger, the trade settles at intrinsic
+value using the exact 16:00 underlying observation, with zero exit slippage.
+An entry with missing settlement data is skipped. An offline source can
+implement `StrikeMarketDataSource` to supply entry chains, closing spots, and
+selected-contract paths.
+
 ## Saved conditions and replay
 
 Every optimization saves `<output stem>.conditions.yaml` beside its modified
