@@ -15,5 +15,5 @@ python-dateutil==3.0.0
 holidays==0.107
 readerwriterlock==1.0.10
 rich==15.0.0
-tensordict==0.15.6
+tensordict==0.16.0
 httpx==0.28.1
