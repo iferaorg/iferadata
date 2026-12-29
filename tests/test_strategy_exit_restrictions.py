@@ -146,6 +146,47 @@ def test_missing_exit_only_penalty_requires_finite_divisor_at_least_one(divisor)
         _StrategyDNFOptimizer((_clock("any"),), missing_exit_only_penalty=divisor)
 
 
+def test_exit_penalty_applies_before_complexity_penalties_begin(monkeypatch):
+    features = (
+        _clock("any"),
+        FeatureSpec(
+            "held", "continuous", "exit", "minutes_since_open", granularity=0.25
+        ),
+    )
+    optimizer = _StrategyDNFOptimizer(
+        features,
+        mode="early_exit",
+        device="cpu",
+        max_conjunctions=1,
+        seed=21,
+        mutation_rate=0,
+        conjunction_mutation_rate=0,
+        crossover_rate=0,
+        missing_exit_only_penalty=2,
+        continuous_complexity_penalty=1,
+        complexity_penalty_percentage=50,
+    )
+    observed = []
+
+    def initialize(population, _generator):
+        # The exit-only lower bound rounds to zero, leaving one effective atom.
+        population.bounds.copy_(torch.tensor([[0.49, 1.0], [0.01, 1.0]]))
+        population.active.fill_(True)
+
+    def observe(generation, _bounds, _active, objectives, scores):
+        assert objectives.tolist() == [8.0, 8.0]
+        observed.append((generation, scores.tolist()))
+
+    monkeypatch.setattr(optimizer, "_initialize", initialize)
+    optimizer.set_evaluation_callback(observe)
+    result = optimizer.optimize(
+        lambda bounds, _: bounds.new_full((len(bounds),), 8), 2, 2
+    )
+
+    assert observed == [(0, [4.0, 4.0]), (1, [4.0, 4.0]), (2, [2.0, 2.0])]
+    assert result.fitness == 2.0
+
+
 def test_evolve_penalty_can_prevent_simplifying_away_last_exit_only_atom(monkeypatch):
     features = (
         _clock("any", granularity=None),

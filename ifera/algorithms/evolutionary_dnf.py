@@ -27,12 +27,13 @@ can compute membership (chunk its own samples if necessary)::
     matches = (inside & active_conjunctions[:, :, None]).any(1)
     return 1.0 + matches.float().mean(1)
 
-Fitness is ``objective / (1 + boolean_penalty * boolean_conditions
-                          + continuous_penalty * continuous_conditions)``.
-A Boolean literal costs one condition. Each nontrivial continuous bound costs
-one inequality, so an interior interval costs two. Inactive clauses cost nothing.
-This counts syntactic conditions, without logical minimization. Penalties are
-dimensionless: rescaling all objective values preserves the fitness ranking.
+With complexity penalties enabled, fitness is
+``objective / (1 + boolean_penalty * boolean_conditions
+                + continuous_penalty * continuous_conditions)``.
+Each feature's lower and upper sides count once each across all active clauses,
+regardless of threshold. For a Boolean feature, true restricts the lower side
+and false restricts the upper side. Inactive clauses cost nothing. Rescaling
+all objective values preserves the fitness ranking.
 
 An optional observer can be installed with ``set_evaluation_callback(callback)``.
 After each complete population evaluation it receives
@@ -41,6 +42,8 @@ initial population; subsequent generations are numbered one through the requeste
 count. The tensors are the population's actual storage, without copies or device
 transfers. Treat them as read-only; retaining them keeps that storage alive.
 """
+
+# pylint: disable=too-many-lines
 
 from dataclasses import dataclass
 import math
@@ -113,7 +116,7 @@ def _cpu_available_memory() -> int:
 
 @dataclass(frozen=True)
 class DNFOptimizationResult:
-    """Best penalized candidate, with unbatched tensors owned by the result.
+    """Best candidate by final fitness, with unbatched tensors owned by the result.
 
     ``generations`` counts evolutionary updates after the initial evaluation;
     ``evaluations`` counts successfully scored candidates, excluding OOM retries.
@@ -182,7 +185,10 @@ class EvolutionaryDNFOptimizer:
     is reset when added. Crossing proposals clamp a sole mutated endpoint against
     its unchanged counterpart; two mutated continuous endpoints are sorted. Two
     conflicting Boolean mutations resolve randomly to true or false. Independent
-    clause toggles use ``conjunction_mutation_rate``.
+    clause toggles use ``conjunction_mutation_rate``. After these mutations, each
+    offspring with at least two slots has probability ``conjunction_copy_rate``
+    of copying one random slot's bounds and activation flag over another randomly
+    chosen slot.
 
     ``initial_conjunction_probability`` and ``initial_atom_probability`` control
     the random seeds, with at least one atom per random clause if features exist.
@@ -193,6 +199,12 @@ class EvolutionaryDNFOptimizer:
     Evolution may remove them.
     At least one elite and one offspring survive each update. ``survival_rate``
     controls the fraction of cached elites; selection uses ``tournament_size``.
+
+    ``complexity_penalty_percentage`` sets the percentage of generations that
+    use the Boolean and continuous complexity penalties, counting back from the
+    final generation and rounding up to a whole generation. The default of 100
+    also penalizes the initial population (generation zero). At 0, complexity
+    penalties apply only during optional final simplification.
 
     ``fixed_active_conjunctions=True`` pins all conjunction flags to true during
     initialization, crossover, and mutation. Activation probabilities are ignored
@@ -216,11 +228,11 @@ class EvolutionaryDNFOptimizer:
     kills prevent an absolute memory guarantee. Set a workspace estimate and a
     conservative batch cap for objectives with large or nonlinear workspaces.
 
-    ``simplify=True`` greedily removes one active restriction at a time from the
-    winning DNF after evolution. Every round scores all single-removal neighbors
-    and accepts the best only when penalized fitness strictly improves. Boolean
-    literals become unrestricted; continuous lower/upper sides are independent.
-    Conjunction slots and their activation flags are preserved.
+    With ``simplify=True``, each trial removes one feature's lower or upper bound
+    from every active conjunction in the winning DNF. Boolean true and false
+    are separate trials. Each round scores all distinct removals and accepts
+    the best only when penalized fitness strictly improves. Inactive bounds
+    and activation flags are preserved.
     """
 
     def __init__(
@@ -237,6 +249,7 @@ class EvolutionaryDNFOptimizer:
         fine_grained_crossover_probability: float = 0.5,
         mutation_rate: float = 0.1,
         conjunction_mutation_rate: float = 0.05,
+        conjunction_copy_rate: float = 0.001,
         fixed_active_conjunctions: bool = False,
         atom_removal_probability: float = 0.2,
         bound_reset_probability: float = 0.1,
@@ -245,6 +258,7 @@ class EvolutionaryDNFOptimizer:
         initial_conjunction_probability: float = 0.25,
         boolean_complexity_penalty: float = 0.01,
         continuous_complexity_penalty: float = 0.02,
+        complexity_penalty_percentage: float = 100.0,
         device: Optional[Union[str, torch.device]] = None,
         seed: Optional[int] = None,
         memory_fraction: float = 0.5,
@@ -268,6 +282,7 @@ class EvolutionaryDNFOptimizer:
         self.fine_grained_crossover_probability = fine_grained_crossover_probability
         self.mutation_rate = mutation_rate
         self.conjunction_mutation_rate = conjunction_mutation_rate
+        self.conjunction_copy_rate = conjunction_copy_rate
         self.fixed_active_conjunctions = fixed_active_conjunctions
         self.atom_removal_probability = atom_removal_probability
         self.bound_reset_probability = bound_reset_probability
@@ -276,6 +291,7 @@ class EvolutionaryDNFOptimizer:
         self.initial_conjunction_probability = initial_conjunction_probability
         self.boolean_complexity_penalty = boolean_complexity_penalty
         self.continuous_complexity_penalty = continuous_complexity_penalty
+        self.complexity_penalty_percentage = complexity_penalty_percentage
         self.seed = seed
         self.memory_fraction = memory_fraction
         self.objective_batch_size = objective_batch_size
@@ -304,7 +320,8 @@ class EvolutionaryDNFOptimizer:
         zero, with the entire current population and its cached elites. Bounds
         have shape ``(population, max_conjunctions, features, 2)``; active flags
         have shape ``(population, max_conjunctions)``; objective and score each
-        have shape ``(population,)`` and contain raw values and penalized fitness.
+        have shape ``(population,)`` and contain raw values and fitness for the
+        current generation's penalty setting.
 
         All tensors are passed directly by reference on their existing device.
         The observer must not modify them. Retaining references prolongs their
@@ -334,6 +351,13 @@ class EvolutionaryDNFOptimizer:
         for name in ("simplify", "fixed_active_conjunctions"):
             if not isinstance(parameters[name], bool):
                 raise ValueError(f"{name} must be a bool")
+        percentage = parameters["complexity_penalty_percentage"]
+        if (
+            isinstance(percentage, bool)
+            or not isinstance(percentage, (int, float))
+            or not 0 <= percentage <= 100
+        ):
+            raise ValueError("complexity_penalty_percentage must be between 0 and 100")
         minimums = {
             "num_boolean_features": 0,
             "num_continuous_features": 0,
@@ -362,6 +386,7 @@ class EvolutionaryDNFOptimizer:
             "fine_grained_crossover_probability",
             "mutation_rate",
             "conjunction_mutation_rate",
+            "conjunction_copy_rate",
             "atom_removal_probability",
             "bound_reset_probability",
             "initial_atom_probability",
@@ -564,29 +589,26 @@ class EvolutionaryDNFOptimizer:
         self._initialize(population, generator)
         return population
 
+    @staticmethod
+    def _restricted_sides(bounds: Tensor, active_conjunctions: Tensor) -> Tensor:
+        """Mark each feature's lower and upper sides used by any active clause."""
+        active = active_conjunctions[..., None]
+        lower = ((bounds[..., 0] > 0) & active).any(dim=-2)
+        upper = ((bounds[..., 1] < 1) & active).any(dim=-2)
+        return torch.stack((lower, upper), dim=-1)
+
     def complexity(
         self, bounds: Tensor, active_conjunctions: Tensor
     ) -> tuple[Tensor, Tensor]:
-        """Count Boolean literals and continuous inequalities per batched DNF.
-
-        Inputs use the objective's representation. Inactive clauses are ignored;
-        a continuous range with both bounds restricted counts as two conditions.
-        """
+        """Count distinct restricted sides per feature across active clauses."""
         split = self.num_boolean_features
-        boolean = (
-            ((bounds[..., :split, 0] > 0) | (bounds[..., :split, 1] < 1))
-            & active_conjunctions[..., None]
-        ).sum((-1, -2))
-        continuous = (
-            ((bounds[..., split:, 0] > 0).long() + (bounds[..., split:, 1] < 1))
-            * active_conjunctions[..., None]
-        ).sum((-1, -2))
-        return boolean, continuous
+        sides = self._restricted_sides(bounds, active_conjunctions)
+        return sides[..., :split, :].sum((-2, -1)), sides[..., split:, :].sum((-2, -1))
 
     def fitness(
         self, objective_values: Tensor, bounds: Tensor, active_conjunctions: Tensor
     ) -> Tensor:
-        """Divide raw objective values by one plus weighted syntactic complexity."""
+        """Divide raw objective values by one plus the weighted restriction counts."""
         boolean, continuous = self.complexity(bounds, active_conjunctions)
         return self._complexity_adjusted_fitness(objective_values, boolean, continuous)
 
@@ -601,6 +623,12 @@ class EvolutionaryDNFOptimizer:
         )
         return objective_values.to(torch.float64) / denominator
 
+    def _fitness_without_complexity(
+        self, objective_values: Tensor, _bounds: Tensor, _active_conjunctions: Tensor
+    ) -> Tensor:
+        """Score candidates before the complexity penalties take effect."""
+        return objective_values.to(torch.float64)
+
     def _clear_cache(self) -> None:
         """Release reusable CUDA cache after a recoverable allocator failure."""
         if self.device.type == "cuda":
@@ -608,7 +636,12 @@ class EvolutionaryDNFOptimizer:
                 torch.cuda.empty_cache()
 
     def _score_batch(
-        self, objective: Objective, bounds: Tensor, active: Tensor
+        self,
+        objective: Objective,
+        bounds: Tensor,
+        active: Tensor,
+        *,
+        penalize_complexity: bool = True,
     ) -> tuple[Tensor, Tensor]:
         """Validate environment feedback and calculate fitness within the OOM retry."""
         values = objective(bounds, active)
@@ -618,39 +651,65 @@ class EvolutionaryDNFOptimizer:
             raise ValueError("objective must return shape (batch,) on the input device")
         if not bool((torch.isfinite(values) & (values > 0)).all()):
             raise ValueError("objective values must be finite and strictly positive")
-        return values, self.fitness(values, bounds, active)
+        fitness = (
+            self.fitness if penalize_complexity else self._fitness_without_complexity
+        )
+        return values, fitness(values, bounds, active)
 
     def _evaluate(
         self,
-        objective: Objective,
+        objective: Optional[Objective],
         population: _Population,
         limit: int,
         start: int = 0,
+        *,
+        penalize_complexity: bool = True,
     ) -> tuple[int, int]:
-        """Score only new candidates, halving failed objective batches on OOM."""
+        """Evaluate new candidates, or rescore all cached objectives at the switch."""
+        scores = population.scores
+        resident = population.nbytes
+        workspace = self._workspace_bytes
+        if objective is None:
+            # Observers may still hold the score tensor from the previous generation.
+            scores = torch.empty_like(scores)
+            resident += scores.numel() * scores.element_size()
+        else:
+            workspace += self.objective_bytes_per_candidate
         offset = start
         while offset < population.size:
             size = self._batch_limit(
                 min(limit, population.size - offset),
-                population.nbytes,
-                self._workspace_bytes + self.objective_bytes_per_candidate,
+                resident,
+                workspace,
             )
             bounds = population.bounds[offset : offset + size]
             active = population.active[offset : offset + size]
             try:
-                values, scores = self._score_batch(objective, bounds, active)
+                if objective is None:
+                    batch_scores = self.fitness(
+                        population.objectives[offset : offset + size], bounds, active
+                    )
+                else:
+                    values, batch_scores = self._score_batch(
+                        objective,
+                        bounds,
+                        active,
+                        penalize_complexity=penalize_complexity,
+                    )
+                    population.objectives[offset : offset + size] = values
+                    del values
+                scores[offset : offset + size] = batch_scores
             except (RuntimeError, MemoryError) as error:
                 if not _is_memory_error(error) or size == 1:
                     raise
                 limit = max(1, size // 2)
             else:
-                population.objectives[offset : offset + size] = values
-                population.scores[offset : offset + size] = scores
                 offset += size
-                del values, scores
+                del batch_scores
                 continue
             self._clear_cache()
-        return population.size - start, limit
+        population.scores = scores
+        return (0 if objective is None else population.size - start), limit
 
     def _simplification_bounds(self, bounds: Tensor) -> Tensor:
         """Canonicalize a winner without changing its effective objective/fitness."""
@@ -674,12 +733,12 @@ class EvolutionaryDNFOptimizer:
         neighbors = self._empty_population(size)
         neighbors.bounds.copy_(incumbent.bounds.expand(size, -1, -1, -1))
         neighbors.active.copy_(incumbent.active.expand(size, -1))
-        clause, feature, endpoint = restrictions.unbind(dim=1)
+        feature, endpoint = restrictions.unbind(dim=1)
         rows = torch.arange(size, device=self.device)
-        # In valid Boolean intervals exactly one endpoint restricts the literal,
-        # so resetting it also removes the complete Boolean condition.
-        neighbors.bounds[rows, clause, feature, endpoint] = endpoint.to(
-            dtype=neighbors.bounds.dtype
+        # Reset the selected side to 0 (lower) or 1 (upper) across active clauses.
+        current = neighbors.bounds[rows, :, feature, endpoint]
+        neighbors.bounds[rows, :, feature, endpoint] = torch.where(
+            neighbors.active, endpoint[:, None], current
         )
         values, scores = self._score_batch(
             objective, neighbors.bounds, neighbors.active
@@ -689,10 +748,19 @@ class EvolutionaryDNFOptimizer:
         return self._selected_candidate(neighbors, int(scores.argmax().item()))
 
     def _simplify(
-        self, objective: Objective, incumbent: _Population, limit: int
+        self,
+        objective: Objective,
+        incumbent: _Population,
+        limit: int,
+        *,
+        incumbent_penalized: bool = True,
     ) -> tuple[_Population, int, int]:
-        """Greedily widen the best DNF, streaming bounded single-removal batches."""
+        """Score batched removals of one distinct feature side per trial."""
         incumbent.bounds = self._simplification_bounds(incumbent.bounds).clone()
+        if not incumbent_penalized:
+            incumbent.scores.copy_(
+                self.fitness(incumbent.objectives, incumbent.bounds, incumbent.active)
+            )
         steps, evaluations = 0, 0
         workspace = (
             self._workspace_bytes
@@ -701,11 +769,9 @@ class EvolutionaryDNFOptimizer:
             + 16
         )
         while True:
-            bounds = incumbent.bounds[0]
-            restricted = torch.stack((bounds[..., 0] > 0, bounds[..., 1] < 1), dim=-1)
-            restrictions = torch.nonzero(
-                restricted & incumbent.active[0, :, None, None]
-            )
+            restrictions = self._restricted_sides(
+                incumbent.bounds[0], incumbent.active[0]
+            ).nonzero()
             count = restrictions.shape[0]
             if not count:
                 break
@@ -745,7 +811,7 @@ class EvolutionaryDNFOptimizer:
     def _mutate(
         self, bounds: Tensor, active: Tensor, generator: torch.Generator
     ) -> None:
-        """Mutate endpoints independently, preserving any unselected endpoint."""
+        """Mutate endpoints and flags independently before copying whole clauses."""
         fresh = torch.rand(bounds.shape, device=self.device, generator=generator)
         split = self.num_boolean_features
         fresh[..., :split, :].round_()
@@ -797,6 +863,27 @@ class EvolutionaryDNFOptimizer:
                 torch.rand(active.shape, device=self.device, generator=generator)
                 < self.conjunction_mutation_rate
             )
+        self._copy_conjunctions(bounds, active, generator)
+
+    def _copy_conjunctions(
+        self, bounds: Tensor, active: Tensor, generator: torch.Generator
+    ) -> None:
+        """Overwrite one other slot in each randomly selected offspring."""
+        size, slots = active.shape
+        if slots < 2 or self.conjunction_copy_rate == 0:
+            return
+        shape = (size,)
+        selected = (
+            torch.rand(shape, device=self.device, generator=generator)
+            < self.conjunction_copy_rate
+        )
+        source = torch.randint(slots, shape, device=self.device, generator=generator)
+        offset = torch.randint(1, slots, shape, device=self.device, generator=generator)
+        # Nonzero offsets sample all other slots uniformly. Unselected rows copy to themselves.
+        target = (source + offset * selected) % slots
+        rows = torch.arange(size, device=self.device)
+        bounds[rows, target] = bounds[rows, source]
+        active[rows, target] = active[rows, source]
 
     def _parent_indices(self, parents: _Population) -> Tensor:
         """Build the ranked eligible parent pool before any tournaments."""
@@ -928,11 +1015,11 @@ class EvolutionaryDNFOptimizer:
     def optimize(
         self, objective: Objective, max_population: int = 1024, generations: int = 100
     ) -> DNFOptimizationResult:
-        """Maximize penalized objective using at most ``max_population`` candidates.
+        """Maximize fitness using at most ``max_population`` candidates.
 
-        The initial population is evaluated even for ``generations=0``. Subsequent
-        generations retain cached elites, so the best fitness cannot decrease for
-        deterministic objectives. Requested population is an upper bound and may
+        The initial population is evaluated even for ``generations=0``. Elitism
+        preserves the best fitness within each penalty phase for deterministic
+        objectives. Requested population is an upper bound and may
         shrink as free memory changes. There are no per-individual/feature loops;
         Python loops cover generations, greedy rounds, memory chunks, and OOM retries.
         An installed evaluation callback receives the complete population after
@@ -964,14 +1051,27 @@ class EvolutionaryDNFOptimizer:
             else:
                 break
             self._clear_cache()
+        percentage = self.complexity_penalty_percentage
+        penalize_complexity = percentage == 100
+        penalty_start = generations + 1 - math.ceil(generations * percentage / 100)
         evaluations, batch_limit = self._evaluate(
-            objective, population, self.objective_batch_size or population.size
+            objective,
+            population,
+            self.objective_batch_size or population.size,
+            penalize_complexity=penalize_complexity,
         )
         self._notify_evaluation(0, population)
         for generation in range(1, generations + 1):
+            if not penalize_complexity and generation == penalty_start:
+                penalize_complexity = True
+                _, batch_limit = self._evaluate(None, population, batch_limit)
             population, elites = self._generation(population, generator)
             new_evaluations, batch_limit = self._evaluate(
-                objective, population, batch_limit, elites
+                objective,
+                population,
+                batch_limit,
+                elites,
+                penalize_complexity=penalize_complexity,
             )
             evaluations += new_evaluations
             self._notify_evaluation(generation, population)
@@ -982,7 +1082,7 @@ class EvolutionaryDNFOptimizer:
         simplification_steps, simplification_evaluations = 0, 0
         if self.simplify:
             winner, simplification_steps, simplification_evaluations = self._simplify(
-                objective, winner, batch_limit
+                objective, winner, batch_limit, incumbent_penalized=penalize_complexity
             )
         boolean, continuous = self.complexity(winner.bounds, winner.active)
         return DNFOptimizationResult(

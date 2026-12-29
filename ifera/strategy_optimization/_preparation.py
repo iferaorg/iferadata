@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from numbers import Real
 
 import polars as pl
 import torch
+
+from ifera.allocation._portfolio_returns import (
+    strategy_fees_expression,
+    validate_fees_per_leg,
+)
 
 from ._data import MarketData, StrategyData
 from ._evaluation import OptimizationMode, StrategyTensors
@@ -30,6 +35,7 @@ class PreparedStrategy:
     features: tuple[FeatureSpec, ...]
     tensors: StrategyTensors
     exits: pl.DataFrame
+    fees_per_leg: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -312,6 +318,7 @@ def _trade_observations(
     needs_quotes: bool,
     *,
     combinations: _PreparedCombinationQuotes | None = None,
+    fees_per_leg: float = 0.0,
 ) -> pl.DataFrame:
     """Join exact-minute quotes; never fill a quote from a later observation."""
     stamps = _timestamps(
@@ -362,6 +369,8 @@ def _trade_observations(
         )
     value = pl.col("combo_mid") - slippage
     profit = (value - trade["opening_price"]) * 100.0 * trade["quantity"]
+    if fees_per_leg:
+        profit -= fees_per_leg * legs.height * 2 * trade["quantity"]
     premium = abs(trade["premium"])
     frame = frame.with_columns(
         pl.lit(trade["trade_index"]).alias("trade_index"),
@@ -443,15 +452,25 @@ def prepare_strategy(
     exit_slippage: float = 0.0,
     *,
     feature_device: torch.device | str | None = None,
+    fees_per_leg: float = 0.0,
 ) -> PreparedStrategy:
     """Precompute every feature and attainable exit before running evolution.
 
     Slippage subtracts option price points from the entire signed combination's
-    liquidation value once, then multiplies by 100 and position quantity. Original
-    closes retain the original accounting and never incur new exit slippage.
+    liquidation value once, then multiplies by 100 and position quantity.
+    Returns deduct one side of fees at expiration or two for an executed exit.
     """
     selected_mode = OptimizationMode(mode)
     slippage = validate_slippage(exit_slippage)
+    fee = validate_fees_per_leg(fees_per_leg)
+    if fee:
+        recorded_fees = data.raw.select(
+            strategy_fees_expression(data.raw, data.path, fee)
+        ).to_series()
+        net_trades = data.trades.with_columns(
+            (pl.col("profit") - recorded_fees).alias("profit")
+        ).with_columns((pl.col("profit") / pl.col("risk") * 100.0).alias("ror"))
+        data = replace(data, trades=net_trades)
     entries, exits, entry_ignored, exit_ignored, records = [], [], [], [], []
     event_features = [
         feature for feature in features if feature.template == "event_day"
@@ -543,6 +562,7 @@ def prepare_strategy(
             slippage,
             needs_quotes,
             combinations=combinations,
+            fees_per_leg=fee,
         )
         if event_features:
             observations = observations.join(
@@ -571,4 +591,4 @@ def prepare_strategy(
         ),
         market_days=len(data.dates),
     )
-    return PreparedStrategy(data, features, tensors, exit_frame)
+    return PreparedStrategy(data, features, tensors, exit_frame, fee)

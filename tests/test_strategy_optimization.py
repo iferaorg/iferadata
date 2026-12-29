@@ -384,6 +384,10 @@ def test_facade_evolves_exports_and_supplies_full_calendar_to_custom_metric(
     strategy_market, tmp_path, mode
 ):
     data, market = strategy_market
+    data.raw.with_columns(
+        pl.Series("Opened", ["Jan 8, 2024 1:00PM", "Jan 10, 2024 1:00PM"])
+    ).write_csv(data.path)
+    data = load_strategy("sample", "strategy")
     feature_file = tmp_path / "features.yaml"
     feature_file.write_text(
         "features:\n  clock:\n    template: time\n", encoding="utf-8"
@@ -437,7 +441,10 @@ def test_facade_evolves_exports_and_supplies_full_calendar_to_custom_metric(
     assert result.figure is None
     assert result.output_csv.exists()
     assert result.output_csv.parent != data.path.parent
-    assert pl.read_csv(result.output_csv).equals(data.raw)
+    assert pl.read_csv(result.output_csv).equals(data.raw.reverse())
+    exported = pl.read_csv(result.output_csv, infer_schema=False)
+    assert exported["Quantity"].to_list() == ["3", "2"]
+    assert exported["Close Price"].to_list() == ["1.00", "0.00"]
     assert data.path.read_bytes() == original_bytes
 
 

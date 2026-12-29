@@ -182,8 +182,7 @@ def test_final_simplification_keeps_fixed_flags_true_for_all_neighbors():
 
         def _initialize(self, population, generator):
             super()._initialize(population, generator)
-            population.bounds[..., 0] = 0.25
-            population.bounds[..., 1] = 0.75
+            population.bounds.copy_(torch.tensor([[[0.25, 1.0]], [[0.0, 0.75]]]))
 
     optimizer = RestrictedStart(
         0,
@@ -208,6 +207,6 @@ def test_final_simplification_keeps_fixed_flags_true_for_all_neighbors():
     assert result.active_conjunctions.tolist() == [True, True]
     assert (result.bounds[..., 0] == 0).all()
     assert (result.bounds[..., 1] == 1).all()
-    assert result.simplification_steps == 4
-    assert result.simplification_evaluations == 10
-    assert result.evaluations == sum(evaluated) == 14
+    assert result.simplification_steps == 2
+    assert result.simplification_evaluations == 3
+    assert result.evaluations == sum(evaluated) == 7

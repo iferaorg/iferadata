@@ -1,5 +1,6 @@
 """Saved conditions recreate CSV trade decisions and accounting without evolution."""
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -165,17 +166,26 @@ def _forbid_packaged_features(monkeypatch):
 
 
 @pytest.mark.parametrize("mode", list(OptimizationMode))
+@pytest.mark.parametrize("fees_per_leg", [0.0, 1.25])
 def test_manual_saved_rules_recreate_nontrivial_trade_ledger(
-    strategy_market, tmp_path, monkeypatch, mode
+    strategy_market, tmp_path, monkeypatch, mode, fees_per_leg
 ):
     data, market = strategy_market
-    saved = _manual_saved(mode)
+    saved = replace(_manual_saved(mode), fees_per_leg=fees_per_leg)
     condition_file = _save(
         saved, tmp_path / f"manual_{mode.value}.conditions.yaml", data.path
     )
+    assert load_conditions(condition_file).fees_per_leg == fees_per_leg
     original, original_mtime = data.path.read_bytes(), data.path.stat().st_mtime_ns
     rules, rules_mtime = condition_file.read_bytes(), condition_file.stat().st_mtime_ns
-    prepared = prepare_strategy(data, market, saved.features, mode, saved.exit_slippage)
+    prepared = prepare_strategy(
+        data,
+        market,
+        saved.features,
+        mode,
+        saved.exit_slippage,
+        fees_per_leg=fees_per_leg,
+    )
     evaluation = StrategyEvaluator(prepared.tensors, saved.features, mode).evaluate(
         saved.bounds[None], saved.active[None]
     )
@@ -202,14 +212,16 @@ def test_manual_saved_rules_recreate_nontrivial_trade_ledger(
     assert not source.closed
     if mode == OptimizationMode.ENTRY_FILTER:
         assert actual["Custom"].to_list() == ["keep first"]
-        assert actual["P/L"].to_list() == [400.0]
+        assert actual["P/L"].to_list() == [400.0 - 4 * fees_per_leg]
     elif mode == OptimizationMode.EARLY_EXIT:
         assert actual["Custom"].to_list() == ["keep first", "keep second"]
-        assert actual["P/L"].to_list() == pytest.approx([400.0, 540.0])
+        assert actual["P/L"].to_list() == pytest.approx(
+            [400.0 - 4 * fees_per_leg, 540.0 - 12 * fees_per_leg]
+        )
         assert actual["Closed"][1] == "2024-01-10 13:02:00"
     else:
         assert actual["Custom"].to_list() == ["keep first"]
-        assert actual["P/L"].to_list() == pytest.approx([200.0])
+        assert actual["P/L"].to_list() == pytest.approx([200.0 - 8 * fees_per_leg])
         assert actual["Closed"][0] == "2024-01-08 13:02:00"
     _assert_unchanged(data.path, original, original_mtime)
     _assert_unchanged(condition_file, rules, rules_mtime)
@@ -241,6 +253,7 @@ def test_optimizer_automatically_exports_rules_that_recreate_output(
         },
         metric=lambda returns: returns.sum(dim=1) + 101,
         exit_slippage=0.2,
+        fees_per_leg=1.25,
         output_csv=tmp_path / f"winner_{mode.value}.csv",
         market_data_source=source,
         lookback_days=37,
@@ -254,6 +267,7 @@ def test_optimizer_automatically_exports_rules_that_recreate_output(
     assert saved.mode == mode
     assert saved.lookback_days == 37
     assert saved.exit_slippage == 0.2
+    assert saved.fees_per_leg == 1.25
     assert saved.start_date == data.dates[0]
     assert saved.end_date == data.dates[-1]
     rules, rules_mtime = (

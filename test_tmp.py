@@ -23,25 +23,45 @@ importlib.reload(capital_allocation)
 importlib.reload(portfolio_allocation)
 importlib.reload(walk_forward_allocation)
 
+os.environ["TRITON_DEFAULT_FP_FUSION"] = "0"
 torch.set_float32_matmul_precision('high')
-
 torch.random.manual_seed(47)
 
+
 result = portfolio_allocation.find_optimal_capital_allocation_from_csv(
-    "pf_004_exp",
-    alpha=0.001,
-    grid_increment=0.2,
+    "pf_007",
+    alpha=0.0,
+    grid_increment=0.001,
     bootstrap_on=True,
     bootstrap_runs=1024 * 16,
     bootstrap_length=512,
     percentile=10,
-    refinement_runs=6,
-    refinement_divisor=2.0,
+    refinement_runs=0,
     max_total_allocation=0.8,
     ADD_limit=-0.1,
     approximate_add_search = False,
-    max_correlation=0.5
+    show_plot = False,
 )
+
+
+# result = portfolio_allocation.walk_forward_capital_allocation_from_csv(
+#     "pf_007",
+#     alpha=0.0,
+#     grid_increment=0.001,
+#     training_weeks=104,
+#     embargo_weeks=0,
+#     simulation_weeks=1,
+#     bootstrap_on=True,
+#     bootstrap_runs=1024 * 16,
+#     bootstrap_length=512,
+#     percentile=10,
+#     refinement_runs=0,
+#     max_total_allocation=0.8,
+#     ADD_limit=-0.1,
+#     approximate_add_search = False,
+#     allocation_alpha=0.05,
+# #    show_plot = False,
+# )
 
 
 # result = walk_forward_allocation.walk_forward_capital_allocation_from_csv(

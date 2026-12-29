@@ -60,6 +60,33 @@ def test_load_preserves_raw_and_recomputes_accounting_calendar(ledger):
     assert data.legs.height == 4
 
 
+def test_load_strategy_frame_preserves_full_precision_and_idle_dates(ledger):
+    dates = (date(2024, 1, 8), date(2024, 1, 9), date(2024, 1, 10))
+    raw = pl.read_csv(ledger).head(1).with_columns(pl.lit(400.123456).alias("P/L"))
+
+    data = _data.load_strategy_frame(raw, ledger, dates=dates)
+
+    assert data.raw.equals(raw)
+    assert data.trades["profit"].to_list() == [400.123456]
+    assert data.trades["ror"].to_list() == pytest.approx([400.123456 / 1600 * 100])
+    assert data.dates == dates
+
+
+def test_load_strategy_accepts_missing_reward_for_single_long_options(ledger):
+    raw = pl.read_csv(ledger).with_columns(
+        pl.lit("long call 4970").alias("Legs"),
+        pl.lit(None, dtype=pl.Float64).alias("Reward/Risk"),
+    )
+    raw.write_csv(ledger)
+    assert _data.load_strategy_csv(ledger).trades["reward_risk"].null_count() == 2
+
+    raw.with_columns(
+        pl.lit("long call 4970 / short call 4980").alias("Legs")
+    ).write_csv(ledger)
+    with pytest.raises(ValueError, match="finite Reward/Risk"):
+        _data.load_strategy_csv(ledger)
+
+
 @pytest.mark.parametrize("as_string", [False, True])
 def test_load_strategy_csv_accepts_arbitrary_path_without_writing_source(
     ledger, tmp_path, as_string

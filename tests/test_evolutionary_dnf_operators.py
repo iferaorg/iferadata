@@ -206,6 +206,43 @@ def test_fine_crossover_mixes_individual_bounds_and_rejects_crossing_pairs():
         assert flags.any() and (~flags).any()
 
 
+@pytest.mark.parametrize("slots,rate", [(1, 1.0), (3, 0.0), (3, 0.5), (3, 1.0)])
+def test_copy_mutation_overwrites_one_other_slot_in_each_selected_offspring(
+    slots, rate
+):
+    optimizer = EvolutionaryDNFOptimizer(
+        1,
+        1,
+        max_conjunctions=slots,
+        mutation_rate=0,
+        conjunction_mutation_rate=0,
+        conjunction_copy_rate=rate,
+        device="cpu",
+    )
+    original = optimizer._random_bounds(1024, _generator(7))
+    flags = torch.tensor([True, False, True])[:slots].expand(1024, -1)
+    bounds, active = original.clone(), flags.clone()
+    optimizer._mutate(bounds, active, _generator())
+
+    # Each resulting slot must match a complete original slot in the same candidate.
+    matches = (bounds[:, :, None] == original[:, None]).all(dim=(-2, -1))
+    assert matches.sum(-1).eq(1).all()
+    sources = matches.long().argmax(-1)
+    assert torch.equal(active, flags.gather(1, sources))
+    changed = sources != torch.arange(slots)
+    copies = changed.sum(-1)
+    assert (copies <= 1).all()
+    if slots == 1 or rate == 0:
+        assert not copies.any()
+    else:
+        assert changed.any(0).all()
+        assert set(sources[changed].tolist()) == set(range(slots))
+        if rate == 1:
+            assert copies.eq(1).all()
+        else:
+            assert copies.float().mean().item() == pytest.approx(rate, abs=0.05)
+
+
 @pytest.mark.parametrize("operation", ["remove", "reset", "perturb"])
 def test_mutation_selects_each_endpoint_independently(operation):
     """Lower-only, upper-only, both, and neither all occur at independent rates."""

@@ -70,10 +70,20 @@ def _required(raw: pl.DataFrame, requested: str, path: Path) -> str:
     return name
 
 
-def _numeric(raw: pl.DataFrame, requested: str, path: Path) -> pl.Expr:
+def _numeric(
+    raw: pl.DataFrame,
+    requested: str,
+    path: Path,
+    *,
+    nullable_rows: pl.Expr | None = None,
+) -> pl.Expr:
     """Parse account values, rejecting null and nonfinite numbers."""
-    value = pl.col(_required(raw, requested, path)).cast(pl.Float64, strict=False)
-    if raw.select((value.is_null() | ~value.is_finite()).any()).item():
+    column = pl.col(_required(raw, requested, path))
+    value = column.cast(pl.Float64, strict=False)
+    invalid = value.is_null() | ~value.is_finite()
+    if nullable_rows is not None:
+        invalid &= ~(column.is_null() & nullable_rows)
+    if raw.select(invalid.any()).item():
         raise ValueError(f"{path.name} requires finite {requested} values")
     return value
 
@@ -131,7 +141,13 @@ def load_strategy_csv(path: Path | str) -> StrategyData:
     if isinstance(path, str) and not path:
         raise ValueError("path must be a nonempty CSV file path")
     path = Path(path)
-    raw = pl.read_csv(path, infer_schema_length=None)
+    return load_strategy_frame(pl.read_csv(path, infer_schema_length=None), path)
+
+
+def load_strategy_frame(
+    raw: pl.DataFrame, path: Path, *, dates: tuple[date, ...] | None = None
+) -> StrategyData:
+    """Normalize an in-memory ledger, optionally retaining its original calendar."""
     if raw.is_empty():
         raise ValueError(f"Strategy CSV is empty: {path.name}")
     opened = _required(raw, "Opened", path)
@@ -157,14 +173,24 @@ def load_strategy_csv(path: Path | str) -> StrategyData:
         .join(identities, on="trade_index", how="left", validate="1:1")
     )
     reward_column = _matching_column(raw.columns, "Reward/Risk")
-    reward = (
-        _numeric(raw, "Reward/Risk", path)
-        if reward_column is not None
-        else _numeric(raw, "Max Profit", path)
-        * _numeric(raw, "Quantity", path)
-        / _numeric(raw, "Risk", path)
-        * 100.0
-    )
+    if reward_column is None:
+        reward = (
+            _numeric(raw, "Max Profit", path)
+            * _numeric(raw, "Quantity", path)
+            / _numeric(raw, "Risk", path)
+            * 100.0
+        )
+    else:
+        # The strike ledger leaves maximum reward unspecified for a long option.
+        single_longs = legs.filter(
+            (pl.len().over("trade_index") == 1) & (pl.col("direction") == "long")
+        )["trade_index"]
+        reward = _numeric(
+            raw,
+            "Reward/Risk",
+            path,
+            nullable_rows=pl.int_range(pl.len()).is_in(single_longs.implode()),
+        )
     trades = trades.with_columns(raw.select(reward.alias("reward_risk"))["reward_risk"])
     if trades.filter((pl.col("quantity") <= 0) | (pl.col("risk") <= 0)).height:
         raise ValueError(f"{path.name} requires positive Quantity and Risk")
@@ -178,9 +204,10 @@ def load_strategy_csv(path: Path | str) -> StrategyData:
     trade_dates = trades["opened"].dt.date()
     if trade_dates.n_unique() != trades.height:
         raise ValueError("Only one trade per market day is supported")
-    dates = tuple(
-        _nyse_market_dates(min(trade_dates), max(trade_dates))["date"].to_list()
-    )
+    if dates is None:
+        dates = tuple(
+            _nyse_market_dates(min(trade_dates), max(trade_dates))["date"].to_list()
+        )
     if set(trade_dates.to_list()) - set(dates):
         raise ValueError("Strategy contains a non-market trade date")
     trades = trades.with_columns(_signed_opening_price(trades, legs)).sort(

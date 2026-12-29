@@ -8,6 +8,10 @@ from pathlib import Path
 import polars as pl
 from torch import Tensor
 
+from ifera.allocation._portfolio_blocking import _datetime_expression
+from ifera.settings import settings
+
+from ._data import _required
 from ._evaluation import OptimizationMode, StrategyEvaluation
 from ._features import FeatureSpec
 from ._preparation import PreparedStrategy
@@ -96,13 +100,14 @@ def format_conditions(
 def winning_trades(
     prepared: PreparedStrategy, evaluation: StrategyEvaluation
 ) -> pl.DataFrame:
-    """Keep the source fields and order, changing accounting only for early exits."""
+    """Keep source fields and order while applying early exits and trade fees."""
     entered = evaluation.entered[0].cpu().tolist()
     indices = evaluation.exit_indices[0].cpu().tolist()
     rows = []
     for index, original in enumerate(prepared.data.raw.iter_rows(named=True)):
         if not entered[index]:
             continue
+        updates = {}
         if indices[index] >= 0:
             mark = prepared.exits.row(indices[index], named=True)
             trade = prepared.data.trades.row(index, named=True)
@@ -119,6 +124,18 @@ def winning_trades(
                 "price at close": mark["underlying_price"],
                 "status": "closed",
             }
+        elif prepared.fees_per_leg:
+            trade = prepared.data.trades.row(index, named=True)
+            updates = {
+                "p/l": trade["profit"],
+                "ror": trade["ror"],
+                "return %": (
+                    trade["profit"] / trade["premium"] * 100.0
+                    if trade["premium"]
+                    else float("nan")
+                ),
+            }
+        if updates:
             original.update(
                 {
                     column: updates[column.strip().casefold()]
@@ -134,10 +151,34 @@ def winning_trades(
     )
 
 
-def save_strategy(frame: pl.DataFrame, output: Path, source: Path) -> Path:
-    """Write the requested ledger without allowing the original to be replaced."""
+def strategy_output_path(
+    output_csv: Path | str | None, portfolio_name: str, default_filename: str
+) -> Path:
+    """Use an explicit path or place an optimized export outside its source portfolio."""
+    if output_csv is not None:
+        return Path(output_csv)
+    return (
+        Path(settings.DATA_FOLDER)
+        / "results"
+        / "strategy_optimization"
+        / portfolio_name
+        / default_filename
+    )
+
+
+def save_strategy(
+    frame: pl.DataFrame,
+    output: Path,
+    source: Path,
+    *,
+    format_csv: bool = False,
+) -> Path:
+    """Write the ledger, optionally newest first with two decimal places for floats."""
     if output.resolve() == source.resolve():
         raise ValueError("output_csv must differ from the source backtest CSV")
+    if format_csv:
+        opened = _datetime_expression(_required(frame, "Opened", source))
+        frame = frame.sort(opened, descending=True, maintain_order=True)
     output.parent.mkdir(parents=True, exist_ok=True)
-    frame.write_csv(output)
+    frame.write_csv(output, float_precision=2 if format_csv else None)
     return output

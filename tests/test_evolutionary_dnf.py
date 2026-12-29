@@ -101,23 +101,18 @@ def test_documented_dnf_semantics_and_seeded_constants():
     assert (~predictions.any(dim=1)).any()
 
 
-def test_penalties_count_active_boolean_literals_and_continuous_comparisons():
-    """Two-sided ranges cost two atoms and inactive clauses incur no cost."""
+def test_penalties_count_each_feature_side_once_across_active_conjunctions():
+    """Repeated thresholds share a cost, while opposite sides count separately."""
     bounds = torch.tensor(
         [
-            [
-                [[1.0, 1.0], [0.0, 1.0], [0.2, 0.8], [0.0, 0.6]],
-                [[0.0, 1.0], [0.0, 0.0], [0.5, 1.0], [0.0, 1.0]],
-                [[1.0, 1.0], [0.0, 0.0], [0.2, 0.8], [0.2, 0.8]],
-            ],
-            [
-                [[0.0, 1.0], [0.0, 1.0], [0.0, 1.0], [0.0, 1.0]],
-                [[0.0, 1.0], [0.0, 1.0], [0.0, 1.0], [0.0, 1.0]],
-                [[1.0, 1.0], [0.0, 0.0], [0.2, 0.8], [0.2, 0.8]],
-            ],
+            [[1.0, 1.0], [0.0, 1.0], [0.2, 0.8], [0.0, 0.6]],
+            [[1.0, 1.0], [0.0, 0.0], [0.5, 1.0], [0.0, 0.9]],
+            [[0.0, 0.0], [0.0, 0.0], [0.0, 0.7], [0.3, 1.0]],
         ]
+    ).expand(3, -1, -1, -1)
+    active = torch.tensor(
+        [[True, True, False], [True, True, True], [False, False, False]]
     )
-    active = torch.tensor([[True, True, False], [True, False, False]])
     optimizer = EvolutionaryDNFOptimizer(
         2,
         2,
@@ -127,11 +122,17 @@ def test_penalties_count_active_boolean_literals_and_continuous_comparisons():
         device="cpu",
     )
 
+    assert optimizer._restricted_sides(bounds[0], active[0]).tolist() == [
+        [True, False],
+        [False, True],
+        [True, True],
+        [False, True],
+    ]
     boolean_conditions, continuous_conditions = optimizer.complexity(bounds, active)
-    assert boolean_conditions.tolist() == [2, 0]
-    assert continuous_conditions.tolist() == [4, 0]
-    fitness = optimizer.fitness(torch.tensor([2.0, 2.0]), bounds, active)
-    assert fitness.tolist() == pytest.approx([2.0 / 1.8, 2.0])
+    assert boolean_conditions.tolist() == [2, 3, 0]
+    assert continuous_conditions.tolist() == [3, 4, 0]
+    fitness = optimizer.fitness(torch.full((3,), 2.0), bounds, active)
+    assert fitness.tolist() == pytest.approx([2.0 / 1.75, 2.0 / 2.1, 2.0])
 
 
 def test_seeded_search_is_reproducible_without_changing_global_random_state():
@@ -588,6 +589,8 @@ def test_cuda_available_memory_includes_reusable_allocator_cache(monkeypatch):
         {"mutation_rate": -0.1},
         {"crossover_rate": 1.1},
         {"conjunction_mutation_rate": float("nan")},
+        {"conjunction_copy_rate": -0.1},
+        {"conjunction_copy_rate": 1.1},
         {"atom_removal_probability": -0.1},
         {"bound_reset_probability": 1.1},
         {"initial_atom_probability": 1.1},

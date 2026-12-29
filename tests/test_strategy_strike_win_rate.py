@@ -67,6 +67,7 @@ def test_win_rate_excludes_skipped_and_idle_days_and_counts_breakeven_as_nonwin(
         market,
         targets=(50,),
         profit_taking_slippage=1.0,
+        profit_target_limit=False,
         max_invalid_fraction=0.5,
         min_win_rate=0.5,
         max_win_rate=0.5,

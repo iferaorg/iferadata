@@ -103,14 +103,16 @@ The result's `winning_configurations` sequence lists every configuration with
 the exact highest objective, in grid order. Each record contains both strike
 methods and its stop and target settings. The top-level settings, trade ledger,
 daily percentage RoR, and optional `output_csv` describe the first configuration
-in that sequence. Custom metrics receive a floating tensor shaped
+in that sequence. Floating-point columns are written to CSV with two decimals.
+Scoring and the in-memory result use full precision. Custom metrics receive a
+floating tensor shaped
 `(candidates, market days)` with zero for days without trades. The optimizer
 uses CUDA when available. Use `device="cpu"` to choose CPU and `batch_size`
 to cap the number of candidate rows per metric call.
 
 Set `min_win_rate` or `max_win_rate` to filter each strike, stop, and
 target combination before scoring. Both are optional inclusive fractions from
-0 to 1. A win is a filled trade with strictly positive P/L after slippage.
+0 to 1. A win is a filled trade with strictly positive P/L after slippage and fees.
 Breakeven trades count toward the denominator, and skipped trades and idle
 sessions are excluded. The result's `evaluated` count includes paths scored
 by the metric. The search raises an error if every path misses the bounds.
@@ -156,9 +158,11 @@ delta targets generally fail this check. Percent and exact-offset wings remain
 available. Single-leg strategies ignore the second-leg dimension.
 
 Entry filters require positive leg bids and a positive spread bid. The position
-midpoint before slippage must exceed `min_mid_price` (0.10) and be at most
-`max_mid_price` (100.0). The bid/ask spread must be at most
-`max_bid_ask_spread` (2.00). A strike selection is excluded if its fraction
+midpoint before slippage must exceed `min_mid_price` (0.10). Set `max_mid_price`
+to cap the midpoint in option price points or `max_risk` to cap the one-contract
+position's risk in dollars. Both caps are inclusive and default to `None`.
+Risk uses the filled entry price after slippage and before fees. The bid/ask
+spread must be at most `max_bid_ask_spread` (2.00). A strike selection is excluded if its fraction
 of skipped full-day trades exceeds `max_invalid_fraction` (0.20). The entry
 mid is adjusted by `entry_slippage`, in option price points for the whole
 position. The filled premium determines maximum risk and the stop and target
@@ -166,20 +170,99 @@ thresholds. Debit stops must exceed -100%, and credit targets must be below
 100%.
 
 Stops and targets trigger at the first eligible minute after entry, using
-simultaneous mid quotes. Missing minutes cannot trigger an exit. The fill
-includes adverse `stop_loss_slippage` or `profit_taking_slippage`, both in
-whole-position price points. Without a trigger, the trade settles at intrinsic
-value using the exact 16:00 underlying observation, with zero exit slippage.
+simultaneous mid quotes. A vertical spread midpoint outside zero to the
+strike width is treated as missing, so it cannot trigger an exit. By default,
+`profit_target_limit=True` fills at the configured target price with zero
+slippage, even when the triggering midpoint is more favorable. Set
+`profit_target_limit=False` to fill at the triggering midpoint adjusted by
+`profit_taking_slippage`. Stops fill at the triggering midpoint adjusted by
+`stop_loss_slippage`. Both slippage values are in whole-position price points.
+Without a trigger, the trade settles at intrinsic value using the exact 16:00
+underlying observation, with zero exit slippage. The strike grid deducts
+`fees_per_leg` after determining the fill price for realized P/L and scoring.
 An entry with missing settlement data is skipped. An offline source can
 implement `StrikeMarketDataSource` to supply entry chains, closing spots, and
 selected-contract paths.
 
+### Evaluate one strike configuration
+
+Pass the method names and values from the grid directly as a
+`StrikeGridConfiguration`. You can also pass `winner.winning_configurations[0]`
+from an earlier search. The helper prints and returns the score, or prints
+the rejection reason and returns `None`.
+
+```python
+from ifera.strategy_optimization import (
+    StrikeGridConfiguration,
+    StrikeMethod,
+    evaluate_strike_selection_from_csv,
+    return_over_add,
+)
+
+score = evaluate_strike_selection_from_csv(
+    "pf_005_exp",
+    "AftPC2_raw",
+    StrikeGridConfiguration(
+        first_leg=StrikeMethod("delta", 0.25),
+        second_leg=StrikeMethod("offset", 5),
+        stop_loss=-100,
+        profit_target=50,
+    ),
+    metric=return_over_add,
+    fees_per_leg=0.80,
+)
+```
+
+## Iterative strike and entry optimization
+
+```python
+from ifera.strategy_optimization import optimize_iterative_strategy_from_csv
+
+strike_result, entry_result = optimize_iterative_strategy_from_csv(
+    "pf_005_exp",
+    "AftPC2_raw",
+    max_iterations=5,
+    output_csv="optimized.csv",
+    preserve_best_filters=True,
+    preserve_history=True,
+)
+```
+
+Iteration 1 runs strike selection on all original openings and sets the
+baseline objective. It counts toward `max_iterations`. From iteration 2,
+the entry filter evaluates all original openings that pass the per-trade
+sanity checks under the previous winning strike, stop loss and profit target.
+Strike selection then searches the openings accepted by that filter. Both
+stages use the original market calendar and charge `fees_per_leg` once.
+With `preserve_best_filters=True`, the previous winning DNF seeds the next
+entry search starting in iteration 3.
+
+The loop stops at the iteration limit or when the **strike objective** ties
+or falls below the previous iteration's strike objective. It returns the last
+completed iteration, including the one that triggered early stopping. If a
+filter accepts no trades, the loop stops before another strike search and
+returns the previous completed iteration. When only the baseline completes,
+the return value is `(strike_result, None)`.
+
+The final CSV and printed statistics use the last strike winner's trades.
+The entry result retains the prices used to select those openings. Its
+conditions YAML replays that filter on the corresponding `entry_input.csv`.
+With `show_progress=True`, the iteration bar displays the best strike
+objective, the current entry score when available, and the winning settings
+such as `delta(0.2)/offset(5) SL=-50% PT=25%`.
+
+`preserve_history=True` requires an explicit `output_csv` and replaces the
+contents of `_optimizer_history` beside it. Each completed iteration saves
+`strike.csv` and a `results.pt` snapshot of the returned pair. From iteration
+2, it also saves the full-precision `entry_input.csv`, `entry_filter.csv`
+and the entry conditions YAML.
+
 ## Saved conditions and replay
 
-Every optimization saves `<output stem>.conditions.yaml` beside its modified
-CSV. `result.conditions_yaml` returns this path. The sidecar contains the final
+An optimized entry or exit rule is saved in `<output stem>.conditions.yaml`
+beside the CSV. `result.conditions_yaml` returns this path. The sidecar contains the final
 simplified entry filter and/or early-exit rule, the resolved definitions of
-referenced features, exit slippage, indicator lookback, and the actual selected
+referenced features, exit slippage, fees, indicator lookback, and the selected
 date window, including idle market sessions at its boundaries.
 
 Use the saved conditions to recreate a modified CSV without running evolution:
@@ -213,7 +296,7 @@ conditions in original units for inspection.
 
 Feature definitions are snapshots: replay does not reload the current feature
 templates or default feature list. It honors the saved date window, lookback,
-normalization, granularity, and whole-combination slippage. Referenced features
+normalization, granularity, whole-combination slippage, and fees. Referenced features
 still use their registered calculator code and underlying/option data, including
 daily-history and event caches. Exact CSV reproduction therefore requires the
 same original ledger, calculator behavior, and market/event data. A caller-owned
@@ -234,6 +317,16 @@ exit-only restriction that survives threshold rounding. This applies to the
 initial population when the feature file includes an exit-only feature.
 Evolution can then add or remove restrictions.
 
+Complexity penalties count each feature's lower and upper bounds separately
+after rounding. Multiple active clauses that set a lower bound on the same
+feature incur one charge, even if their thresholds differ. The same applies
+to upper bounds. For Boolean features, true and false count separately.
+
+With two or more conjunction slots, each offspring has a 0.1% chance of
+copying one random slot's bounds and activation flag over a different slot.
+Set `conjunction_copy_rate` in `optimizer_parameters` to adjust this probability
+or set it to `0` to disable copying.
+
 Set `"missing_exit_only_penalty": 2.0` in `optimizer_parameters` to halve a
 candidate's complexity-adjusted fitness when any active exit clause has
 applicable restrictions but no exit-only restriction. The divisor applies
@@ -253,12 +346,27 @@ Option marks use the signed sum of all long leg midpoints minus short leg
 midpoints. Slippage is an adverse **whole-combination price-point amount**:
 `P/L = (signed_combo_mid - slippage - signed_entry_debit) * 100 * Quantity`.
 For a credit spread opened at 2.00, closed at 1.00, and slippage 0.05, the
-one-combo profit is $95. Slippage is applied once per combination, irrespective
-of leg count. Original closes retain their recorded accounting and status.
+one-combo profit before fees is $95. Slippage is applied once per combination,
+irrespective of leg count. Original closes retain their recorded prices and status.
 CSV `Risk`, `Premium`, and `P/L` are position totals; `Max Profit`/`Max Loss`
 are per-combination values in the source format. Repriced exports update Closed,
 Status, P/L, ROR, closing prices, underlying at close, and Return % when present,
 while preserving all fields and their order.
+
+Both optimizers accept `fees_per_leg=0.0`. The amount is in dollars per
+option leg, contract, and transaction side. Expired trades incur entry fees
+only. Executed exits incur entry and exit fees. Fees reduce realized P/L and
+RoR while risk and quoted prices retain their original values. For example,
+a two-leg position with three contracts and a fee of `0.65` costs $3.90 at
+expiration or $7.80 with an executed exit. By default, output CSVs include
+these fees in P/L. Use zero additional fees when allocating those net trades.
+
+For `optimize_strike_selection_from_csv` and `optimize_iterative_strategy_from_csv`,
+set `ignore_fees_for_output=True` and supply `output_csv` to export the winning
+trades with pre-fee `P/L` and `ROR`. The export uses the actual fills, including
+slippage. Both optimizers use the configured fees for scoring and returned
+results. The iterative report, history files and automatic default CSV also
+include fees.
 
 ## Features
 
@@ -630,14 +738,17 @@ Strategy optimization always enables `simplify=True`, including when
 `optimizer_parameters` requests `simplify=False`. The standalone
 `EvolutionaryDNFOptimizer` keeps its default of `simplify=False`.
 
-After the final generation, the winning thresholds are rounded to their
-configured grids. The optimizer tests removing one Boolean literal or one
-continuous inequality at a time: a lower bound becomes 0, or an upper bound
-becomes 1, in normalized units. It accepts the removal with the highest strictly
-improved fitness, then repeats until no removal improves fitness. Equal-fitness
-changes are rejected. Active conjunctions are never deleted, deactivated,
-reordered, or moved between entry and exit; removing a clause's final restriction
-leaves an active `TRUE` clause.
+After the final generation, the optimizer rounds the winning thresholds to
+their configured grids. Each trial removes one feature's lower or upper bound
+from every active conjunction, even when the thresholds differ. In combined
+mode this includes both entry and exit clauses. Lower bounds reset to 0 and
+upper bounds to 1 in normalized units. Boolean true and false are separate
+restrictions.
+
+The optimizer scores one trial per distinct restriction and accepts the best
+removal only if fitness strictly improves. It repeats until no removal improves
+fitness. Clause positions, activation flags, and inactive bounds stay unchanged.
+Removing a clause's final restriction leaves an active `TRUE` clause.
 
 Each trial uses the same metric, rounded rule evaluation, and fitness penalties
 as evolution, including `missing_exit_only_penalty`. Removing a restriction can
@@ -651,7 +762,8 @@ final point is replaced with the refined winner's objective and fitness; earlier
 points describe the generation callbacks. The objective graph may consequently
 fall at its last point while fitness improves. The optimizer result exposes
 `simplification_steps` for accepted removals and `simplification_evaluations` for
-scored trial candidates; total `evaluations` includes these additional trials.
+scored trials. Each removal counts as one step regardless of how many clauses
+it changes. Total `evaluations` includes these additional trials.
 
 ## Final capital allocation and reporting
 

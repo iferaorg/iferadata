@@ -25,11 +25,9 @@ def negative_rms_drawdown(
     return average_drawdown
 
 
-def negative_rms_drawdown_base(
-    returns: torch.Tensor, dim: int
-) -> torch.Tensor:
-    """Return negative RMS fractional drawdown along a time dimension."""
-    equity = returns.cumsum_(dim=dim)
+def negative_rms_drawdown_base(returns: torch.Tensor, dim: int) -> torch.Tensor:
+    """Return negative RMS fractional drawdown while preserving the input returns."""
+    equity = returns.cumsum(dim=dim)
     running_peak = torch.cummax(equity, dim=dim).values
     running_peak.clamp_min_(0.0)
     drawdown = equity / running_peak - 1.0

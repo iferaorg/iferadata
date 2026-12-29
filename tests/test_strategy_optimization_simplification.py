@@ -1,5 +1,6 @@
 """Strategy winners use greedy simplification, rounded complexity, and histories."""
 
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -164,6 +165,47 @@ def test_rounded_unrestricted_atoms_are_not_simplification_neighbors(monkeypatch
     torch.testing.assert_close(result.active_conjunctions, active)
 
 
+def test_evolution_seeds_and_rescores_the_previous_dnf(monkeypatch):
+    prepared = _prepared()
+    bounds = torch.tensor([[[0.5, 1.0], [0.0, 1.0]]])
+    _seed_population(monkeypatch, bounds, torch.tensor([True]))
+    parameters = {
+        "device": "cpu",
+        "max_conjunctions": 1,
+        "max_population": 2,
+        "generations": 0,
+        "continuous_complexity_penalty": 0.0,
+    }
+
+    def metric(daily):
+        return daily.sum(dim=1) + 1.0
+
+    prior, *_ = optimizer_module._evolve(
+        prepared, OptimizationMode.ENTRY_FILTER, metric, parameters, None, False
+    )
+    _seed_population(monkeypatch, bounds, torch.tensor([False]))
+    next_prepared = replace(
+        prepared,
+        tensors=replace(prepared.tensors, original_ror=torch.tensor([2.0, 3.0, -3.5])),
+    )
+
+    seeded, *_ = optimizer_module._evolve(
+        next_prepared,
+        OptimizationMode.ENTRY_FILTER,
+        metric,
+        parameters,
+        None,
+        False,
+        initial_dnf=prior,
+    )
+
+    assert prior.objective_value == 11.0
+    assert seeded.objective_value == 6.0
+    assert seeded.population_size == 2
+    torch.testing.assert_close(seeded.bounds, prior.bounds)
+    torch.testing.assert_close(seeded.active_conjunctions, prior.active_conjunctions)
+
+
 @pytest.mark.parametrize("mode", list(OptimizationMode))
 def test_facade_exports_and_reports_the_simplified_winner(
     strategy_market, tmp_path, monkeypatch, capsys, mode
@@ -199,7 +241,8 @@ def test_facade_exports_and_reports_the_simplified_winner(
         show_plot=False,
     )
 
-    assert result.optimization.simplification_steps == clauses
+    assert result.optimization.simplification_steps == 1
+    assert result.optimization.simplification_evaluations == 1
     assert result.optimization.continuous_conditions == 0
     assert result.optimization.active_conjunctions.tolist() == [True] * clauses
     assert "clock" not in result.conditions
@@ -208,7 +251,8 @@ def test_facade_exports_and_reports_the_simplified_winner(
     assert result.objective_history == (result.optimization.objective_value,)
     assert result.fitness_history == (result.optimization.fitness,)
     assert result.trades.height == data.raw.height
-    assert pl.read_csv(result.output_csv).equals(result.trades)
+    expected_csv = result.trades.reverse().with_columns(pl.col(pl.Float64).round(2))
+    assert pl.read_csv(result.output_csv).equals(expected_csv)
     if mode == OptimizationMode.ENTRY_FILTER:
         assert result.trades.equals(data.raw)
         assert result.daily_results["strategy_return"].to_list() == [0.25, None, -0.5]

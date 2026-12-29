@@ -15,6 +15,8 @@ import torch
 from torch import Tensor
 import yaml
 
+from ifera.allocation._portfolio_returns import validate_fees_per_leg
+
 from ._data import validate_lookback_days
 from ._evaluation import OptimizationMode
 from ._features import FeatureSpec, _PARAMETERS, _feature_spec, _mapping
@@ -40,7 +42,14 @@ _FEATURE_FIELDS = {
     "granularity",
     "parameters",
 }
-_EXECUTION_FIELDS = {"exit_slippage", "lookback_days", "start_date", "end_date"}
+_EXECUTION_FIELDS = {
+    "exit_slippage",
+    "fees_per_leg",
+    "lookback_days",
+    "start_date",
+    "end_date",
+    "format_csv",
+}
 _PHASES = ("entry_filter", "early_exit")
 
 
@@ -61,6 +70,8 @@ class SavedConditions:
     lookback_days: int = 400
     start_date: date | None = None
     end_date: date | None = None
+    fees_per_leg: float = 0.0
+    format_csv: bool = False
 
 
 def _fields(value: object, expected: set[str], label: str) -> dict[str, Any]:
@@ -91,17 +102,23 @@ def _execution(value: object) -> dict[str, Any]:
     if set(fields) - _EXECUTION_FIELDS:
         raise ValueError(f"Execution settings accept only {sorted(_EXECUTION_FIELDS)}")
     slippage = validate_slippage(fields.get("exit_slippage", 0.0))
+    fees = validate_fees_per_leg(fields.get("fees_per_leg", 0.0))
     lookback = fields.get("lookback_days", 400)
     validate_lookback_days(lookback)
     start = _date(fields.get("start_date"), "start_date")
     end = _date(fields.get("end_date"), "end_date")
     if start is not None and end is not None and start > end:
         raise ValueError("start_date must not be after end_date")
+    format_csv = fields.get("format_csv", False)
+    if not isinstance(format_csv, bool):
+        raise TypeError("format_csv must be true or false")
     return {
         "exit_slippage": slippage,
+        "fees_per_leg": fees,
         "lookback_days": lookback,
         "start_date": start,
         "end_date": end,
+        "format_csv": format_csv,
     }
 
 
@@ -246,6 +263,10 @@ def _document(saved: SavedConditions) -> dict[str, Any]:
     mode = OptimizationMode(saved.mode)
     features = _validated_features(saved.features)
     execution = _execution({name: getattr(saved, name) for name in _EXECUTION_FIELDS})
+    if execution["fees_per_leg"] == 0.0:
+        del execution["fees_per_leg"]
+    if not execution["format_csv"]:
+        del execution["format_csv"]
     bounds, active = _validated_tensors(saved)
     bounds = round_bounds(bounds, features)
     rules = _rules(mode, bounds, active, features)

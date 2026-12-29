@@ -185,3 +185,33 @@ def load_strike_grid(
     if not any(grid.second_for(method) for method in first):
         raise ValueError("Strike configuration has no compatible leg pairs")
     return grid
+
+
+def single_strike_grid(
+    first: StrikeMethod,
+    second: StrikeMethod | None,
+    stop_loss: float | None,
+    profit_target: float | None,
+    *,
+    credit: bool,
+    spread: bool,
+) -> StrikeGrid:
+    """Build a one-configuration grid using the YAML grid's value checks."""
+    if spread != (second is not None):
+        raise ValueError("Only vertical spreads require a second leg")
+    group = "credit" if credit else "debit"
+    return StrikeGrid(
+        _strike_methods(
+            {group: {first.method: [first.value]}}, "first_leg", credit=credit
+        ),
+        (
+            (None,)
+            if second is None
+            else _strike_methods(
+                {group: {second.method: [second.value]}}, "second_leg", credit=credit
+            )
+        ),
+        _exit_thresholds([stop_loss], "stop_loss", credit=credit),
+        _exit_thresholds([profit_target], "profit_target", credit=credit),
+        credit,
+    )

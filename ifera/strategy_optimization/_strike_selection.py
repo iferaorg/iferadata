@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from bisect import bisect_left
-from dataclasses import dataclass
+from collections import Counter
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from enum import Enum
 from itertools import pairwise
@@ -65,10 +66,11 @@ class StrikeLedger:
 
 @dataclass(frozen=True)
 class EntryFilters:
-    """Price filters and adverse slippage in option points."""
+    """Entry price limits in option points and position risk in dollars."""
 
     min_mid_price: float
-    max_mid_price: float
+    max_mid_price: float | None
+    max_risk: float | None
     max_bid_ask_spread: float
     max_invalid_fraction: float
     entry_slippage: float
@@ -176,6 +178,18 @@ def load_strike_ledger(
         dates,
         option_type,
     )
+
+
+def select_strike_ledger_trades(
+    ledger: StrikeLedger, accepted: pl.DataFrame
+) -> StrikeLedger:
+    """Carry accepted openings into the next search on the original calendar."""
+    opened = _datetime_expression(_required(accepted, "Opened", ledger.path))
+    timestamps = accepted.select(opened).to_series()
+    trades = ledger.trades.filter(
+        pl.col("opened").is_in(timestamps.implode())
+    ).with_columns(pl.int_range(pl.len(), dtype=pl.Int64).alias("trade_index"))
+    return replace(ledger, trades=trades)
 
 
 def _previous_return_std(
@@ -319,6 +333,13 @@ def entry_prices(
     return net_bid, net_ask, (net_bid + net_ask) / 2
 
 
+def position_risk(
+    premium: FloatArray, width: FloatArray, *, credit: bool
+) -> FloatArray:
+    """Return the maximum loss in option points at the filled entry price."""
+    return width - premium if credit else premium
+
+
 def _valid_entries(
     first: IndexArray,
     second: IndexArray,
@@ -327,6 +348,7 @@ def _valid_entries(
     ask: FloatArray,
     option_type: StrikeStrategyType,
     filters: EntryFilters,
+    rejections: Counter[str] | None,
 ) -> NDArray[np.bool_]:
     """Apply quote, spread-ordering and executable-premium checks at each entry."""
     quote_valid = np.isfinite(bid) & np.isfinite(ask) & (bid > 0) & (ask >= bid)
@@ -334,18 +356,44 @@ def _valid_entries(
     premium = mid + (
         -filters.entry_slippage if option_type.credit else filters.entry_slippage
     )
-    valid = (
-        (first >= 0)
-        & quote_valid[first]
-        & (mid > filters.min_mid_price)
-        & (mid <= filters.max_mid_price)
-        & (net_ask - net_bid <= filters.max_bid_ask_spread)
-        & (premium > 0)
-    )
+    checks = [
+        ("first-leg strike unavailable", first >= 0),
+        ("invalid first-leg quote", quote_valid[first]),
+    ]
+    risk = premium
     if option_type.spread:
         sign = 1 if option_type.right == "call" else -1
         width = sign * (strikes[second] - strikes[first])
-        valid &= (second >= 0) & quote_valid[second] & (net_bid > 0) & (width > premium)
+        checks.extend(
+            (
+                ("second-leg strike unavailable", second >= 0),
+                ("invalid second-leg quote", quote_valid[second]),
+                ("spread bid must be positive", net_bid > 0),
+                ("spread width must exceed the filled premium", width > premium),
+            )
+        )
+        if filters.max_risk is not None:
+            risk = position_risk(premium, width, credit=option_type.credit)
+    checks.extend(
+        (
+            ("min_mid_price", mid > filters.min_mid_price),
+            ("max_bid_ask_spread", net_ask - net_bid <= filters.max_bid_ask_spread),
+            (
+                "invalid premium after entry slippage",
+                np.isfinite(premium) & (premium > 0),
+            ),
+        )
+    )
+    if filters.max_mid_price is not None:
+        checks.append(("max_mid_price", mid <= filters.max_mid_price))
+    if filters.max_risk is not None:
+        checks.append(("max_risk", risk * 100 <= filters.max_risk))
+
+    valid = np.ones(first.shape, dtype=np.bool_)
+    for reason, passed in checks:
+        if rejections is not None:
+            rejections[reason] += int(np.count_nonzero(valid & ~passed))
+        valid &= passed
     return valid
 
 
@@ -354,6 +402,8 @@ def select_strikes(
     market: StrikeEntryMarket,
     grid: StrikeGrid,
     filters: EntryFilters,
+    *,
+    rejections: Counter[str] | None = None,
 ) -> SelectedStrikes:
     """Resolve the strike grid in vectorized per-session batches and count failures."""
     methods = _MethodGrid.from_grid(grid)
@@ -398,21 +448,34 @@ def select_strikes(
     ends = np.searchsorted(chain["trade_index"].to_numpy(), np.arange(count + 1))
     sign = 1 if ledger.option_type.right == "call" else -1
     for index, (start, end) in enumerate(pairwise(ends)):
-        if start == end or not (
-            np.isfinite(settlements[index]) and settlements[index] > 0
-        ):
+        if start == end:
+            if rejections is not None:
+                rejections["missing entry chain"] += 1
+            continue
+        if not (np.isfinite(settlements[index]) and settlements[index] > 0):
+            if rejections is not None:
+                rejections["missing or invalid settlement price"] += 1
             continue
         block = slice(start, end)
         available = stocks[block]
         valid_spot = available[np.isfinite(available) & (available > 0)]
         if not valid_spot.size:
+            if rejections is not None:
+                rejections["missing or invalid entry underlying price"] += 1
             continue
         spot[index] = valid_spot[0]
         a, b = methods.select(
             strikes[block], delta[block], spot[index], return_std[index], sign
         )
         valid = _valid_entries(
-            a, b, strikes[block], bid[block], ask[block], ledger.option_type, filters
+            a,
+            b,
+            strikes[block],
+            bid[block],
+            ask[block],
+            ledger.option_type,
+            filters,
+            rejections,
         )
         first[valid, index] = a[valid] + start
         paired = valid & (b >= 0)

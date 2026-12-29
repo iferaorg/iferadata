@@ -24,7 +24,8 @@ class StrikePaths:
     Minute columns run chronologically from after entry until before expiration.
     A missing mark is NaN and cannot trigger an exit. Entry prices include
     entry slippage and risk is the maximum loss at expiration. The day index
-    locates each accepted trade in the full market calendar.
+    locates each accepted trade in the full market calendar. Fees are dollars
+    for all legs on one side of the trade.
     """
 
     minute_marks: Tensor
@@ -34,6 +35,7 @@ class StrikePaths:
     trade_days: Tensor
     market_days: int
     credit: bool
+    fees_per_side: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -157,17 +159,22 @@ def _first_hits(
 
 def _exit_batch(
     paths: StrikePaths,
-    stops: Tensor,
-    targets: Tensor,
+    stops: _FirstHits,
+    targets: _FirstHits,
+    indices: Tensor,
     stop_slippage: float,
-    target_slippage: float,
+    target_slippage: float | None,
 ) -> _ExitBatch:
-    """Execute the earliest trigger, or settle at intrinsic value at expiration."""
+    """Execute the earliest trigger, using limit fills when target slippage is None."""
+    target_count = targets.levels.numel()
+    target_indices = indices % target_count
+    stop_hits = stops.find(indices // target_count)
+    target_hits = targets.find(target_indices)
     count = paths.minute_marks.shape[1]
-    is_stop = (stops <= targets) & (stops < count)
-    is_target = (targets < stops) & (targets < count)
+    is_stop = (stop_hits <= target_hits) & (stop_hits < count)
+    is_target = (target_hits < stop_hits) & (target_hits < count)
     triggered = is_stop | is_target
-    first = torch.minimum(stops, targets).long()
+    first = torch.minimum(stop_hits, target_hits).long()
     expiration = paths.expiration_price.expand_as(first)
     last_mark = expiration
     if count:
@@ -179,11 +186,17 @@ def _exit_batch(
             expiration,
         )
     side = -1 if paths.credit else 1
-    exit_price = last_mark - side * (
-        is_stop.to(dtype=last_mark.dtype) * stop_slippage
-        + is_target.to(dtype=last_mark.dtype) * target_slippage
-    )
+    slippage = is_stop.to(dtype=last_mark.dtype) * stop_slippage
+    if target_slippage is None:
+        limit_price = paths.entry_price * targets.levels[target_indices, None]
+        last_mark = torch.where(is_target, limit_price, last_mark)
+    else:
+        slippage = slippage + is_target.to(dtype=last_mark.dtype) * target_slippage
+    exit_price = last_mark - side * slippage
     profit = side * (exit_price - paths.entry_price)
+    if paths.fees_per_side:
+        sides = 1 + triggered.to(dtype=profit.dtype)
+        profit = (profit * 100.0 - paths.fees_per_side * sides) / 100.0
     ror = profit / paths.risk * 100.0
     daily = ror.new_zeros((len(ror), paths.market_days))
     daily.scatter_add_(1, paths.trade_days.expand_as(first), ror)
@@ -202,19 +215,12 @@ def _batch_best(
     indices: Tensor,
     metric: Callable[[Tensor], Tensor],
     stop_slippage: float,
-    target_slippage: float,
+    target_slippage: float | None,
     win_counts: tuple[int, int] | None,
     incumbent_score: float,
 ) -> tuple[float, Tensor | None, int] | None:
     """Score qualifying paths and copy competitive tie indices to the CPU."""
-    target_count = targets.levels.numel()
-    batch = _exit_batch(
-        paths,
-        stops.find(indices // target_count),
-        targets.find(indices % target_count),
-        stop_slippage,
-        target_slippage,
-    )
+    batch = _exit_batch(paths, stops, targets, indices, stop_slippage, target_slippage)
     daily = batch.daily_ror
     if win_counts is not None:
         wins = (batch.profit > 0).sum(dim=1)
@@ -272,6 +278,7 @@ def score_exit_grid(
     *,
     stop_loss_slippage: float = 0.0,
     profit_taking_slippage: float = 0.0,
+    profit_target_limit: bool = True,
     batch_size: int | None = None,
     memory_fraction: float = 0.5,
     min_win_rate: float | None = None,
@@ -284,6 +291,7 @@ def score_exit_grid(
     metrics must score each row independently and return finite floating scores.
     Win-rate bounds are inclusive and use only filled trades. Return None
     when no path qualifies.
+    Limit targets fill at the trigger price without slippage.
     """
     if not stop_losses or not profit_targets:
         raise ValueError("Stop-loss and profit-target grids must be nonempty")
@@ -313,6 +321,7 @@ def score_exit_grid(
     cache_bytes = min(available // 8, 64 * 1024**2)
     stops = _first_hits(paths, stop_losses, stop=True, cache_bytes=cache_bytes)
     targets = _first_hits(paths, profit_targets, stop=False, cache_bytes=cache_bytes)
+    target_slippage = None if profit_target_limit else profit_taking_slippage
     requested = len(stop_losses) * len(profit_targets)
     work_limit = min(
         batch_size or requested, (available - 2 * cache_bytes) // per_candidate
@@ -332,7 +341,7 @@ def score_exit_grid(
                 torch.arange(offset, offset + size, device=device),
                 metric,
                 stop_loss_slippage,
-                profit_taking_slippage,
+                target_slippage,
                 win_counts,
                 leaders.score,
             )
@@ -357,10 +366,11 @@ def score_exit_grid(
     best_index = tied_indices[:1].to(device)
     winner = _exit_batch(
         paths,
-        stops.find(best_index.view(1) // len(profit_targets)),
-        targets.find(best_index.view(1) % len(profit_targets)),
+        stops,
+        targets,
+        best_index,
         stop_loss_slippage,
-        profit_taking_slippage,
+        target_slippage,
     )
     return ExitGridWinner(
         winner.daily_ror[0],

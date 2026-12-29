@@ -12,6 +12,10 @@ _LAZY_EXPORTS = {
     "OptimizationMode": ("._evaluation", "OptimizationMode"),
     "StrategyOptimizationResult": (".optimizer", "StrategyOptimizationResult"),
     "optimize_strategy_from_csv": (".optimizer", "optimize_strategy_from_csv"),
+    "optimize_iterative_strategy_from_csv": (
+        ".iterative_optimizer",
+        "optimize_iterative_strategy_from_csv",
+    ),
     "apply_strategy_conditions": ("._replay", "apply_strategy_conditions"),
     "FeatureSpec": ("._features", "FeatureSpec"),
     "load_features": ("._features", "load_features"),
@@ -22,6 +26,10 @@ _LAZY_EXPORTS = {
     "optimize_strike_selection_from_csv": (
         ".strike_optimizer",
         "optimize_strike_selection_from_csv",
+    ),
+    "evaluate_strike_selection_from_csv": (
+        ".strike_optimizer",
+        "evaluate_strike_selection_from_csv",
     ),
     "StrikeOptimizationResult": (".strike_optimizer", "StrikeOptimizationResult"),
     "StrikeGridConfiguration": (".strike_optimizer", "StrikeGridConfiguration"),

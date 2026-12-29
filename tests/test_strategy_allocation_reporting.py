@@ -214,6 +214,6 @@ def test_facade_reports_allocated_statistics_without_changing_trades(
     assert result.optimization.objective_value == 76.0
     assert result.objective_history == (76.0,)
     assert result.trades.equals(data.raw)
-    assert pl.read_csv(result.output_csv).equals(data.raw)
+    assert pl.read_csv(result.output_csv).equals(data.raw.reverse())
     assert data.path.read_bytes() == original
     assert "Capital allocation: 0.00%" in capsys.readouterr().out

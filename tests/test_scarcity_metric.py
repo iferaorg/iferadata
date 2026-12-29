@@ -7,13 +7,50 @@ import pytest
 import torch
 
 import ifera.strategy_optimization as optimization
-from ifera.strategy_optimization.metrics import with_scarcity_penalty
+from ifera.strategy_optimization.metrics import (
+    return_over_add,
+    return_over_add_with_limit,
+    with_scarcity_penalty,
+)
 
 MIN_OBJECTIVE = 1e-6
 
 
 def _constant_metric(returns):
     return returns.new_full((returns.shape[0],), 10.0)
+
+
+@pytest.mark.parametrize(
+    "child", [return_over_add, return_over_add_with_limit(10.0, 10.0)]
+)
+@pytest.mark.parametrize(
+    "device",
+    [
+        "cpu",
+        pytest.param(
+            "cuda",
+            marks=pytest.mark.skipif(
+                not torch.cuda.is_available(), reason="CUDA unavailable"
+            ),
+        ),
+    ],
+)
+def test_scarcity_with_add_counts_daily_returns_instead_of_cumulative_returns(
+    child, device
+):
+    returns = torch.zeros(2, 970, device=device)
+    returns[0, :24] = 30.0
+    returns[1, :340] = 30.0
+    original = returns.clone()
+    metric = with_scarcity_penalty(child, 0.2, 0.35)
+    if device == "cuda":
+        metric = torch.compile(metric, dynamic=True)
+
+    scores = metric(returns)
+
+    assert scores[0].item() == pytest.approx(MIN_OBJECTIVE)
+    assert scores[1].item() > MIN_OBJECTIVE
+    torch.testing.assert_close(returns, original, rtol=0, atol=0)
 
 
 @pytest.mark.parametrize("dtype", [torch.float32, torch.float64])

@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from bisect import bisect_right
-from collections.abc import Iterator, Sequence
+from collections import Counter
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta
 from itertools import accumulate
 from numbers import Real
 from pathlib import Path
 import sys
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, Any, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -20,8 +21,15 @@ import torch
 from torch import Tensor
 from tqdm.auto import tqdm
 
+from ifera.allocation._portfolio_returns import validate_fees_per_leg
+
 from ._output import save_strategy
-from ._strike_config import StrikeGrid, StrikeMethod, load_strike_grid
+from ._strike_config import (
+    StrikeGrid,
+    StrikeMethod,
+    load_strike_grid,
+    single_strike_grid,
+)
 from ._strike_data import OracleStrikeMarketDataSource, StrikeMarketDataSource
 from ._strike_scoring import ExitGridWinner, StrikePaths, score_exit_grid
 from ._strike_selection import (
@@ -34,6 +42,7 @@ from ._strike_selection import (
     StrikeStrategyType,
     entry_prices,
     load_strike_ledger,
+    position_risk,
     select_strikes,
 )
 from .metrics import annualized_return
@@ -44,6 +53,7 @@ if TYPE_CHECKING:
 _OPEN_MINUTE = 9 * 60 + 30
 _SESSION_MINUTES = 390
 _PATH_BATCH_SIZE = 4096
+_SPREAD_MARK_ROUNDOFF = 1e-9
 _EXIT_NAMES = ("expiration", "stop_loss", "profit_target")
 
 
@@ -125,10 +135,12 @@ class StrikeOptimizationResult:
 
 @dataclass(frozen=True)
 class _ExitSettings:
-    """Execution slippage and resource controls for the stop and target grid."""
+    """Execution costs and resource controls for the stop and target grid."""
 
     stop_loss_slippage: float
     profit_taking_slippage: float
+    profit_target_limit: bool
+    fees_per_leg: float
     device: torch.device
     batch_size: int | None
     memory_fraction: float
@@ -143,13 +155,22 @@ class _MinuteMarks:
     mids: FloatArray
     quote_rows: IndexArray
 
-    def for_legs(self, first: IndexArray, second: IndexArray) -> FloatArray:
-        """Return the simultaneous first-leg minus second-leg mark for each trade."""
+    def for_legs(
+        self, first: IndexArray, second: IndexArray, spread_width: FloatArray | None
+    ) -> FloatArray:
+        """Return simultaneous marks, treating infeasible spread mids as missing."""
         if not self.mids.shape[1]:
             return np.empty((first.size, 0), dtype=np.float64)
         marks = self.mids[self.quote_rows[first]]
-        paired = second >= 0
-        marks[paired] -= self.mids[self.quote_rows[second[paired]]]
+        if spread_width is not None:
+            marks -= self.mids[self.quote_rows[second]]
+            upper = spread_width[:, None]
+            invalid = (marks < -_SPREAD_MARK_ROUNDOFF) | (
+                marks > upper + _SPREAD_MARK_ROUNDOFF
+            )
+            marks[invalid] = np.nan
+            # Clip only the remaining roundoff at the interval endpoints.
+            np.clip(marks, 0.0, upper, out=marks)
         return marks
 
 
@@ -234,6 +255,23 @@ class _Search:
     filters: EntryFilters
     settings: _ExitSettings
 
+    def trade_days(self) -> Tensor:
+        """Map opening dates to columns of the full market calendar."""
+        dates = {day: i for i, day in enumerate(self.ledger.dates)}
+        return torch.tensor(
+            [dates[opened.date()] for opened in self.ledger.trades["opened"]],
+            dtype=torch.long,
+            device=self.settings.device,
+        )
+
+    def entry_quotes(self) -> tuple[FloatArray, FloatArray, FloatArray]:
+        """Return strikes and entry quotes for repeated pricing."""
+        strikes, bid, ask = (
+            self.selected.chain[column].cast(pl.Float64).to_numpy()
+            for column in ("strike", "bid", "ask")
+        )
+        return strikes, bid, ask
+
     def price(
         self, index: int, strikes: FloatArray, bid: FloatArray, ask: FloatArray
     ) -> _PricedTrades:
@@ -263,7 +301,7 @@ class _Search:
             net_bid,
             net_ask,
             entry,
-            width - entry if credit else entry,
+            position_risk(entry, width, credit=credit),
             entry if credit else width - entry,
             intrinsic,
         )
@@ -273,9 +311,15 @@ class _Search:
     ) -> ExitGridWinner | None:
         """Stage one strike selection on the chosen device and run its exit grid."""
         device = self.settings.device
+        spread_width = (
+            abs(priced.first_strike - priced.second_strike)
+            if self.ledger.option_type.spread
+            else None
+        )
         paths = StrikePaths(
             torch.as_tensor(
-                self.paths.for_legs(priced.first, priced.second), device=device
+                self.paths.for_legs(priced.first, priced.second, spread_width),
+                device=device,
             ),
             torch.as_tensor(priced.entry, device=device),
             torch.as_tensor(priced.risk, device=device),
@@ -283,6 +327,8 @@ class _Search:
             trade_days[priced.trade_indices],
             len(self.ledger.dates),
             self.ledger.option_type.credit,
+            fees_per_side=self.settings.fees_per_leg
+            * (2 if self.ledger.option_type.spread else 1),
         )
         return score_exit_grid(
             paths,
@@ -291,6 +337,7 @@ class _Search:
             metric,
             stop_loss_slippage=self.settings.stop_loss_slippage,
             profit_taking_slippage=self.settings.profit_taking_slippage,
+            profit_target_limit=self.settings.profit_target_limit,
             batch_size=self.settings.batch_size,
             memory_fraction=self.settings.memory_fraction,
             min_win_rate=self.settings.min_win_rate,
@@ -373,26 +420,18 @@ def _finite_setting(name: str, value: float, minimum: float, maximum: float) -> 
 
 
 def _search_grid(
-    search: _Search, metric: StrategyMetric, show_progress: bool, output: Path | None
+    search: _Search, metric: StrategyMetric, show_progress: bool
 ) -> StrikeOptimizationResult:
     """Retain all top configurations and accounting for the first one."""
     ledger, selected = search.ledger, search.selected
     candidates = np.flatnonzero(selected.valid_pairs)
-    dates = {day: i for i, day in enumerate(ledger.dates)}
-    trade_days = torch.tensor(
-        [dates[opened.date()] for opened in ledger.trades["opened"]],
-        dtype=torch.long,
-        device=search.settings.device,
-    )
-    strikes, bid, ask = (
-        selected.chain[column].cast(pl.Float64).to_numpy()
-        for column in ("strike", "bid", "ask")
-    )
+    trade_days = search.trade_days()
+    quotes = search.entry_quotes()
     best: tuple[int, _PricedTrades, ExitGridWinner] | None = None
     tied_groups: list[tuple[StrikePair, NDArray[np.int64]]] = []
     evaluated = 0
     for index in tqdm(candidates, desc="Strike selections", disable=not show_progress):
-        priced = search.price(int(index), strikes, bid, ask)
+        priced = search.price(int(index), *quotes)
         result = search.score(priced, trade_days, metric)
         if result is None:
             continue
@@ -426,12 +465,32 @@ def _search_grid(
         ),
         len(candidates),
         evaluated,
-        None if output is None else save_strategy(trades, output, ledger.path),
+        output_csv=None,
         winning_configurations=_WinningConfigurations(tied_groups, search.grid),
     )
 
 
-@torch.no_grad()
+def _save_strike_result(
+    result: StrikeOptimizationResult,
+    output: Path,
+    source: Path,
+    *,
+    ignore_fees: bool = False,
+) -> StrikeOptimizationResult:
+    """Export the winning fills while retaining the scored ledger in the result."""
+    trades = result.trades
+    if ignore_fees:
+        # The full-precision fills already include entry and exit slippage.
+        side = -1 if result.strategy_type.credit else 1
+        profit = side * (pl.col("Close Price") - pl.col("Open Price")) * 100.0
+        trades = trades.with_columns(
+            profit.alias("P/L"),
+            (profit / pl.col("Risk") * 100.0).alias("ROR"),
+        )
+    path = save_strategy(trades, output, source, format_csv=True)
+    return replace(result, output_csv=path)
+
+
 def optimize_strike_selection_from_csv(
     portfolio_name: str,
     strategy_name: str,
@@ -439,7 +498,8 @@ def optimize_strike_selection_from_csv(
     config_file: Path | str | None = None,
     metric: StrategyMetric = annualized_return,
     min_mid_price: float = 0.1,
-    max_mid_price: float = 100.0,
+    max_mid_price: float | None = None,
+    max_risk: float | None = None,
     max_bid_ask_spread: float = 2.0,
     max_invalid_fraction: float = 0.20,
     min_win_rate: float | None = None,
@@ -447,6 +507,8 @@ def optimize_strike_selection_from_csv(
     entry_slippage: float = 0.0,
     stop_loss_slippage: float = 0.0,
     profit_taking_slippage: float = 0.0,
+    profit_target_limit: bool = True,
+    fees_per_leg: float = 0.0,
     market_data_source: StrikeMarketDataSource | None = None,
     start_date: date | None = None,
     end_date: date | None = None,
@@ -455,23 +517,82 @@ def optimize_strike_selection_from_csv(
     memory_fraction: float = 0.5,
     show_progress: bool = True,
     output_csv: Path | str | None = None,
+    ignore_fees_for_output: bool = False,
 ) -> StrikeOptimizationResult:
     """Optimize strike methods, stop losses and targets for fresh 0DTE trades.
 
     The source CSV supplies Opened, Symbol and Type. The metric receives batches
     of daily percentage return on risk with zeros for sessions without a trade.
-    The position midpoint before slippage must exceed ``min_mid_price`` and
-    be at most ``max_mid_price``, both in option price points.
+    The position midpoint before slippage must exceed ``min_mid_price``.
+    Optional inclusive caps are ``max_mid_price`` in option price points and
+    ``max_risk`` in dollars using the filled entry premium before fees.
     Stop and target percentages are relative to the filled entry premium.
     Slippage values are adverse option points for the whole position.
+    With ``profit_target_limit=True``, a target fills at its exact trigger
+    price without slippage. Set it to False to fill at the triggering
+    midpoint adjusted by ``profit_taking_slippage``.
+    ``fees_per_leg`` is a dollar charge for each contract leg on each
+    transaction side. Expirations incur entry fees and earlier closes incur
+    entry and exit fees. Fees reduce realized P/L while risk and trigger prices
+    use the execution prices.
     The optional win-rate bounds are inclusive fractions in [0, 1]. A win is
-    a filled trade with positive realized profit after slippage. Only paths
+    a filled trade with positive realized profit after costs. Only paths
     within both bounds are scored.
     Every configuration with the highest score is returned in
     ``winning_configurations``. Trade accounting uses the first in grid order.
+    The CSV lists the latest openings first and writes floats to two decimal places.
+    Set ``ignore_fees_for_output=True`` to export P/L and ROR before fees.
+    The optimization and returned results still use ``fees_per_leg``.
     """
+    return _optimize_strike_ledger(
+        lambda: load_strike_ledger(portfolio_name, strategy_name, start_date, end_date),
+        config_file=config_file,
+        metric=metric,
+        min_mid_price=min_mid_price,
+        max_mid_price=max_mid_price,
+        max_risk=max_risk,
+        max_bid_ask_spread=max_bid_ask_spread,
+        max_invalid_fraction=max_invalid_fraction,
+        min_win_rate=min_win_rate,
+        max_win_rate=max_win_rate,
+        entry_slippage=entry_slippage,
+        stop_loss_slippage=stop_loss_slippage,
+        profit_taking_slippage=profit_taking_slippage,
+        profit_target_limit=profit_target_limit,
+        fees_per_leg=fees_per_leg,
+        market_data_source=market_data_source,
+        device=device,
+        batch_size=batch_size,
+        memory_fraction=memory_fraction,
+        show_progress=show_progress,
+        output_csv=output_csv,
+        ignore_fees_for_output=ignore_fees_for_output,
+    )
+
+
+def _strike_settings(
+    *,
+    metric: StrategyMetric,
+    min_mid_price: float,
+    max_mid_price: float | None,
+    max_risk: float | None,
+    max_bid_ask_spread: float,
+    max_invalid_fraction: float,
+    min_win_rate: float | None,
+    max_win_rate: float | None,
+    entry_slippage: float,
+    stop_loss_slippage: float,
+    profit_taking_slippage: float,
+    profit_target_limit: bool,
+    fees_per_leg: float,
+    device: torch.device | str | None,
+    batch_size: int | None = None,
+    memory_fraction: float = 0.5,
+) -> tuple[EntryFilters, _ExitSettings]:
+    """Validate entry and execution settings before loading market data."""
     if not callable(metric):
         raise TypeError("metric must be callable")
+    fees = validate_fees_per_leg(fees_per_leg)
     if min_win_rate is not None:
         min_win_rate = _finite_setting("min_win_rate", min_win_rate, 0.0, 1.0)
     if max_win_rate is not None:
@@ -484,14 +605,26 @@ def optimize_strike_selection_from_csv(
         raise ValueError("min_win_rate must not exceed max_win_rate")
     filters = EntryFilters(
         _finite_setting("min_mid_price", min_mid_price, 0, sys.float_info.max),
-        _finite_setting("max_mid_price", max_mid_price, 0, sys.float_info.max),
+        (
+            None
+            if max_mid_price is None
+            else _finite_setting("max_mid_price", max_mid_price, 0, sys.float_info.max)
+        ),
+        (
+            None
+            if max_risk is None
+            else _finite_setting("max_risk", max_risk, 0, sys.float_info.max)
+        ),
         _finite_setting(
             "max_bid_ask_spread", max_bid_ask_spread, 0, sys.float_info.max
         ),
         _finite_setting("max_invalid_fraction", max_invalid_fraction, 0.0, 1.0),
         _finite_setting("entry_slippage", entry_slippage, 0, sys.float_info.max),
     )
-    if filters.max_mid_price <= filters.min_mid_price:
+    if (
+        filters.max_mid_price is not None
+        and filters.max_mid_price <= filters.min_mid_price
+    ):
         raise ValueError("max_mid_price must exceed min_mid_price")
     compute_device = torch.device(
         device if device is not None else "cuda" if torch.cuda.is_available() else "cpu"
@@ -514,39 +647,236 @@ def optimize_strike_selection_from_csv(
         _finite_setting(
             "profit_taking_slippage", profit_taking_slippage, 0, sys.float_info.max
         ),
+        profit_target_limit,
+        fees,
         compute_device,
         batch_size,
         fraction,
         min_win_rate,
         max_win_rate,
     )
+    return filters, execution
+
+
+class _StrikeFiltered(ValueError):
+    """A valid strike configuration was excluded by the selection rules."""
+
+
+def _load_search(
+    ledger: StrikeLedger,
+    grid: StrikeGrid,
+    filters: EntryFilters,
+    execution: _ExitSettings,
+    market_data_source: StrikeMarketDataSource | None,
+    *,
+    explain_rejection: bool = False,
+) -> _Search:
+    """Load entry prices and the paths for contracts that pass entry filters."""
+    source_context = (
+        OracleStrikeMarketDataSource()
+        if market_data_source is None
+        else nullcontext(market_data_source)
+    )
+    rejections: Counter[str] | None = Counter() if explain_rejection else None
+    with source_context as source:
+        entries = source.load_entries(
+            ledger.trades,
+            needs_daily_closes=any(method.method == "std30" for method in grid.first),
+        )
+        selected = select_strikes(ledger, entries, grid, filters, rejections=rejections)
+        if not selected.valid_pairs.any():
+            message = "No strike selection passed the entry sanity filters"
+            if rejections is not None:
+                total = ledger.trades.height
+                skipped = sum(rejections.values())
+                reasons = ", ".join(
+                    f"{reason} ({count})"
+                    for reason, count in rejections.most_common()
+                    if count
+                )
+                message = (
+                    f"{skipped} of {total} openings failed entry checks ({reasons})"
+                )
+                if skipped / total > filters.max_invalid_fraction:
+                    message += f". Exceeds max_invalid_fraction={filters.max_invalid_fraction:g}"
+            raise _StrikeFiltered(message)
+        paths = _load_minute_marks(ledger, selected, grid, source)
+    return _Search(ledger, selected, grid, paths, filters, execution)
+
+
+@torch.no_grad()
+def evaluate_strike_selection_from_csv(
+    portfolio_name: str,
+    strategy_name: str,
+    configuration: StrikeGridConfiguration,
+    *,
+    metric: StrategyMetric = annualized_return,
+    min_mid_price: float = 0.1,
+    max_mid_price: float | None = None,
+    max_risk: float | None = None,
+    max_bid_ask_spread: float = 2.0,
+    max_invalid_fraction: float = 0.20,
+    min_win_rate: float | None = None,
+    max_win_rate: float | None = None,
+    entry_slippage: float = 0.0,
+    stop_loss_slippage: float = 0.0,
+    profit_taking_slippage: float = 0.0,
+    profit_target_limit: bool = True,
+    fees_per_leg: float = 0.0,
+    market_data_source: StrikeMarketDataSource | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    device: torch.device | str | None = None,
+) -> float | None:
+    """Print and return one configuration's score, or explain its rejection.
+
+    Pass a ``StrikeGridConfiguration`` directly or use one of an optimization
+    result's ``winning_configurations``. Filters, execution costs, and metric
+    inputs follow ``optimize_strike_selection_from_csv``. A filtered
+    configuration returns None. Invalid arguments or market data raise errors.
+    """
+    filters, execution = _strike_settings(
+        metric=metric,
+        min_mid_price=min_mid_price,
+        max_mid_price=max_mid_price,
+        max_risk=max_risk,
+        max_bid_ask_spread=max_bid_ask_spread,
+        max_invalid_fraction=max_invalid_fraction,
+        min_win_rate=min_win_rate,
+        max_win_rate=max_win_rate,
+        entry_slippage=entry_slippage,
+        stop_loss_slippage=stop_loss_slippage,
+        profit_taking_slippage=profit_taking_slippage,
+        profit_target_limit=profit_target_limit,
+        fees_per_leg=fees_per_leg,
+        device=device,
+    )
     ledger = load_strike_ledger(portfolio_name, strategy_name, start_date, end_date)
+    grid = single_strike_grid(
+        configuration.first_leg,
+        configuration.second_leg,
+        configuration.stop_loss,
+        configuration.profit_target,
+        credit=ledger.option_type.credit,
+        spread=ledger.option_type.spread,
+    )
+    if not grid.second_for(grid.first[0]):
+        print("Filtered out because the first- and second-leg methods are incompatible")
+        return None
+    try:
+        search = _load_search(
+            ledger, grid, filters, execution, market_data_source, explain_rejection=True
+        )
+    except _StrikeFiltered as error:
+        print(f"Filtered out. {error}")
+        return None
+
+    priced = search.price(0, *search.entry_quotes())
+    result = search.score(priced, search.trade_days(), metric)
+    if result is None:
+        print(
+            "Filtered out by the win-rate bounds "
+            f"(min_win_rate={execution.min_win_rate}, max_win_rate={execution.max_win_rate})"
+        )
+        return None
+    print(f"Metric value = {result.objective_value}")
+    return result.objective_value
+
+
+@torch.no_grad()
+def _optimize_strike_ledger(
+    ledger: StrikeLedger | Callable[[], StrikeLedger],
+    *,
+    config_file: Path | str | None = None,
+    configuration: StrikeGridConfiguration | None = None,
+    metric: StrategyMetric = annualized_return,
+    min_mid_price: float = 0.1,
+    max_mid_price: float | None = None,
+    max_risk: float | None = None,
+    max_bid_ask_spread: float = 2.0,
+    max_invalid_fraction: float = 0.20,
+    min_win_rate: float | None = None,
+    max_win_rate: float | None = None,
+    entry_slippage: float = 0.0,
+    stop_loss_slippage: float = 0.0,
+    profit_taking_slippage: float = 0.0,
+    profit_target_limit: bool = True,
+    fees_per_leg: float = 0.0,
+    market_data_source: StrikeMarketDataSource | None = None,
+    device: torch.device | str | None = None,
+    batch_size: int | None = None,
+    memory_fraction: float = 0.5,
+    show_progress: bool = True,
+    output_csv: Path | str | None = None,
+    ignore_fees_for_output: bool = False,
+) -> StrikeOptimizationResult:
+    """Validate search settings, then optimize the supplied openings."""
+    filters, execution = _strike_settings(
+        metric=metric,
+        min_mid_price=min_mid_price,
+        max_mid_price=max_mid_price,
+        max_risk=max_risk,
+        max_bid_ask_spread=max_bid_ask_spread,
+        max_invalid_fraction=max_invalid_fraction,
+        min_win_rate=min_win_rate,
+        max_win_rate=max_win_rate,
+        entry_slippage=entry_slippage,
+        stop_loss_slippage=stop_loss_slippage,
+        profit_taking_slippage=profit_taking_slippage,
+        profit_target_limit=profit_target_limit,
+        fees_per_leg=fees_per_leg,
+        device=device,
+        batch_size=batch_size,
+        memory_fraction=memory_fraction,
+    )
+    if callable(ledger):
+        ledger = ledger()
     output = None if output_csv is None else Path(output_csv)
     if output is not None and (
         output.resolve() == ledger.path.resolve()
         or (config_file is not None and output.resolve() == Path(config_file).resolve())
     ):
         raise ValueError("output_csv must differ from the input ledger and grid config")
-    grid = load_strike_grid(
-        config_file, credit=ledger.option_type.credit, spread=ledger.option_type.spread
-    )
-    source_context = (
-        OracleStrikeMarketDataSource()
-        if market_data_source is None
-        else nullcontext(market_data_source)
-    )
-    with source_context as source:
-        entries = source.load_entries(
-            ledger.trades,
-            needs_daily_closes=any(method.method == "std30" for method in grid.first),
+    grid = (
+        load_strike_grid(
+            config_file,
+            credit=ledger.option_type.credit,
+            spread=ledger.option_type.spread,
         )
-        selected = select_strikes(ledger, entries, grid, filters)
-        if not selected.valid_pairs.any():
-            raise ValueError("No strike selection passed the entry sanity filters")
-        paths = _load_minute_marks(ledger, selected, grid, source)
-    return _search_grid(
-        _Search(ledger, selected, grid, paths, filters, execution),
-        metric,
-        show_progress,
-        output,
+        if configuration is None
+        else single_strike_grid(
+            configuration.first_leg,
+            configuration.second_leg,
+            configuration.stop_loss,
+            configuration.profit_target,
+            credit=ledger.option_type.credit,
+            spread=ledger.option_type.spread,
+        )
     )
+    search = _load_search(ledger, grid, filters, execution, market_data_source)
+    result = _search_grid(search, metric, show_progress)
+    if output is None:
+        return result
+    return _save_strike_result(
+        result,
+        output,
+        ledger.path,
+        ignore_fees=ignore_fees_for_output and execution.fees_per_leg != 0.0,
+    )
+
+
+def _recalculate_strike_trades(
+    ledger: StrikeLedger, configuration: StrikeGridConfiguration, **strike_options: Any
+) -> pl.DataFrame:
+    """Execute a fixed configuration over all fillable openings in the ledger."""
+    options = strike_options | {
+        "metric": lambda daily: daily.new_zeros(daily.shape[0]),
+        "max_invalid_fraction": 1.0,
+        "min_win_rate": None,
+        "max_win_rate": None,
+        "output_csv": None,
+        "show_progress": False,
+    }
+    return _optimize_strike_ledger(
+        ledger, configuration=configuration, **options
+    ).trades

@@ -40,6 +40,16 @@ def strategy_return_expression(
     risk = _number(raw, "Risk", path, positive=True)
     if fee == 0.0:
         return profit / risk
+    return (profit - strategy_fees_expression(raw, path, fee)) / risk
+
+
+def strategy_fees_expression(
+    raw: pl.DataFrame, path: Path, fees_per_leg: float
+) -> pl.Expr:
+    """Compute dollar fees for the recorded trade's legs, contracts, and sides."""
+    fee = validate_fees_per_leg(fees_per_leg)
+    if fee == 0.0:
+        return pl.lit(0.0)
     quantity = _number(raw, "Quantity", path, positive=True)
     legs_column = _column(raw, "Legs", path)
     status_column = _column(raw, "Status", path)
@@ -60,8 +70,7 @@ def strategy_return_expression(
     )
     sides = pl.when(expired).then(1.0).otherwise(2.0)
     # Cast counts before arithmetic so integer overflow cannot hide total fees.
-    fees = fee * legs.list.len().cast(pl.Float64) * sides * quantity
-    return (profit - fees) / risk
+    return fee * legs.list.len().cast(pl.Float64) * sides * quantity
 
 
 def _optional_column(raw: pl.DataFrame, name: str, path: Path) -> str | None:

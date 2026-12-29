@@ -17,7 +17,16 @@ from ifera.strategy_optimization._strike_scoring import (
 from ifera.strategy_optimization.metrics import annualized_return
 
 
-def _paths(marks, entries, expiration, trade_days, *, credit=False, risk=None):
+def _paths(
+    marks,
+    entries,
+    expiration,
+    trade_days,
+    *,
+    credit=False,
+    risk=None,
+    fees_per_side=0.0,
+):
     return StrikePaths(
         minute_marks=torch.tensor(marks, dtype=torch.float64),
         entry_price=torch.tensor(entries, dtype=torch.float64),
@@ -26,6 +35,7 @@ def _paths(marks, entries, expiration, trade_days, *, credit=False, risk=None):
         trade_days=torch.tensor(trade_days, dtype=torch.long),
         market_days=5,
         credit=credit,
+        fees_per_side=fees_per_side,
     )
 
 
@@ -47,6 +57,7 @@ def test_debit_uses_first_available_trigger_and_expiration_without_slippage():
         lambda daily: daily.sum(dim=1),
         stop_loss_slippage=0.1,
         profit_taking_slippage=0.2,
+        profit_target_limit=False,
     )
 
     _assert_values(winner.exit_price, [0.9, 2.8, 0.5])
@@ -74,6 +85,7 @@ def test_credit_thresholds_use_received_premium_and_ror_uses_spread_risk():
         annualized_return,
         stop_loss_slippage=0.125,
         profit_taking_slippage=0.2,
+        profit_target_limit=False,
     )
 
     _assert_values(winner.exit_price, [2.75, 0.6, 5.0])
@@ -83,6 +95,42 @@ def test_credit_thresholds_use_received_premium_and_ror_uses_spread_risk():
     assert winner.objective_value == pytest.approx(
         annualized_return(winner.daily_ror[None]).item()
     )
+
+
+@pytest.mark.parametrize("credit,risk", [(False, 2.0), (True, 3.0)])
+def test_profit_target_fills_at_limit_before_fees(credit, risk):
+    side = -1 if credit else 1
+    paths = _paths(
+        [
+            [2.0 + 1.5 * side, 2.0 + 1.75 * side],
+            [2.0 - 1.5 * side, 2.0 + 1.75 * side],
+            [2.0 + 0.5 * side, 2.0 - 0.5 * side],
+        ],
+        [2.0, 2.0, 2.0],
+        [2.0, 2.0, 2.0 - 0.5 * side],
+        [0, 1, 3],
+        credit=credit,
+        risk=[risk] * 3,
+        fees_per_side=2.0,
+    )
+    winner = score_exit_grid(
+        paths,
+        (-50.0,),
+        (50.0,),
+        lambda daily: daily.sum(dim=1),
+        stop_loss_slippage=0.125,
+        profit_taking_slippage=0.25,
+    )
+
+    _assert_values(winner.exit_indices, [0, 0, -1])
+    _assert_values(winner.exit_reason, [PROFIT_TARGET, STOP_LOSS, EXPIRED])
+    _assert_values(
+        winner.exit_price, [2.0 + side, 2.0 - 1.625 * side, 2.0 - 0.5 * side]
+    )
+    _assert_values(winner.profit, [0.96, -1.665, -0.52])
+    daily_ror = [96.0 / risk, -166.5 / risk, 0.0, -52.0 / risk, 0.0]
+    _assert_values(winner.daily_ror, daily_ror)
+    assert winner.objective_value == pytest.approx(sum(daily_ror))
 
 
 def test_no_intraday_levels_can_settle_without_minute_quotes_and_hits_same_day_add():
@@ -134,7 +182,7 @@ def _reference_grid(paths, stop_losses, profit_targets):
                     target is not None
                     and side * mark >= side * opening + opening * target / 100
                 ):
-                    closing = mark
+                    closing = opening * (1 + side * target / 100)
                     break
             daily[day] += side * (closing - opening) / risk * 100
         reference.append(daily)

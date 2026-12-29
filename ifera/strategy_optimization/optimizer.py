@@ -19,9 +19,10 @@ from tqdm.auto import tqdm
 from ifera.algorithms.evolutionary_dnf import (
     DNFOptimizationResult,
     EvolutionaryDNFOptimizer,
+    _Population,
 )
+from ifera.allocation._portfolio_returns import validate_fees_per_leg
 from ifera.allocation.portfolio_allocation import PortfolioStatistics
-from ifera.settings import settings
 
 from ._conditions import SavedConditions, save_conditions
 from ._data import (
@@ -34,7 +35,12 @@ from ._data import (
 from ._date_window import select_strategy_dates
 from ._evaluation import OptimizationMode, StrategyEvaluator
 from ._features import FeatureSpec, load_features
-from ._output import format_conditions, save_strategy, winning_trades
+from ._output import (
+    format_conditions,
+    save_strategy,
+    strategy_output_path,
+    winning_trades,
+)
 from ._preparation import PreparedStrategy, prepare_strategy, validate_slippage
 from ._reporting import (
     allocated_strategy_statistics,
@@ -56,6 +62,7 @@ class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
         *,
         mode: OptimizationMode | str = OptimizationMode.ENTRY_FILTER,
         missing_exit_only_penalty: float = 1.0,
+        initial_dnf: DNFOptimizationResult | None = None,
         **parameters: Any,
     ) -> None:
         if (
@@ -74,6 +81,7 @@ class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
             num_continuous_features=len(features) - boolean_count,
             **parameters,
         )
+        self._initial_dnf = initial_dnf
         self._round_bounds = ThresholdRounder(features, self.device)
         selected_mode = OptimizationMode(mode)
         if selected_mode == OptimizationMode.ENTRY_FILTER:
@@ -95,6 +103,14 @@ class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
             self._set_initial_required_features(
                 (slots >= self._exit_start)[:, None] & self._exit_only
             )
+
+    def _initial_population(self, size: int, generator: torch.Generator) -> _Population:
+        """Seed the previous winner for evaluation with the current trades."""
+        population = super()._initial_population(size, generator)
+        if self._initial_dnf is not None:
+            population.bounds[-1].copy_(self._initial_dnf.bounds)
+            population.active[-1].copy_(self._initial_dnf.active_conjunctions)
+        return population
 
     def _initial_restrictions(self, bounds: Tensor) -> Tensor:
         """Require an exit atom that remains restricted after rounding."""
@@ -120,6 +136,30 @@ class _StrategyDNFOptimizer(EvolutionaryDNFOptimizer):
         scores = self._complexity_adjusted_fitness(
             objective_values, boolean, continuous
         )
+        return self._apply_missing_exit_only_penalty(
+            scores, rounded, active_conjunctions
+        )
+
+    def _fitness_without_complexity(
+        self, objective_values: Tensor, bounds: Tensor, active_conjunctions: Tensor
+    ) -> Tensor:
+        """Keep the exit rule penalty when complexity penalties are suspended."""
+        scores = super()._fitness_without_complexity(
+            objective_values, bounds, active_conjunctions
+        )
+        if (
+            self._missing_exit_only_penalty == 1.0
+            or self._exit_start == bounds.shape[1]
+        ):
+            return scores
+        return self._apply_missing_exit_only_penalty(
+            scores, self._round_bounds(bounds), active_conjunctions
+        )
+
+    def _apply_missing_exit_only_penalty(
+        self, scores: Tensor, rounded: Tensor, active_conjunctions: Tensor
+    ) -> Tensor:
+        """Divide scores for effective exit clauses that lack an exit-only atom."""
         exit_bounds = rounded[:, self._exit_start :]
         restricted = (exit_bounds[..., 0] > 0) | (exit_bounds[..., 1] < 1)
         deficient = (
@@ -203,6 +243,8 @@ def _evolve(
     parameters: Mapping[str, Any] | None,
     observation_batch_size: int | None,
     show_progress: bool,
+    *,
+    initial_dnf: DNFOptimizationResult | None = None,
 ) -> tuple[
     DNFOptimizationResult, StrategyEvaluator, tuple[float, ...], tuple[float, ...]
 ]:
@@ -214,7 +256,9 @@ def _evolve(
     generations = options.pop("generations", 100)
     options.setdefault("objective_batch_size", 32)
     options["simplify"] = True
-    optimizer = _StrategyDNFOptimizer(prepared.features, mode=mode, **options)
+    optimizer = _StrategyDNFOptimizer(
+        prepared.features, mode=mode, initial_dnf=initial_dnf, **options
+    )
     evaluator = StrategyEvaluator(
         prepared.tensors.to(optimizer.device),
         prepared.features,
@@ -278,6 +322,7 @@ def optimize_strategy_from_csv(
     features_file: Path | str | None = None,
     metric: StrategyMetric = annualized_return,
     exit_slippage: float = 0.0,
+    fees_per_leg: float = 0.0,
     output_csv: Path | str | None = None,
     market_data_source: MarketDataSource | None = None,
     start_date: date | None = None,
@@ -310,7 +355,10 @@ def optimize_strategy_from_csv(
     zero for no-trade days. Slippage is an adverse number of option price points
     applied once to the complete combination, independent of its number of legs.
     Earlier exits are evaluated strictly after entry and before the original
-    close. Original closes preserve their recorded P/L, prices, and status.
+    close. Original closes preserve their recorded prices and status.
+    ``fees_per_leg`` is a nonnegative dollar fee per leg, contract, and side.
+    Expired trades incur entry fees only. Fees reduce P/L before calculating
+    return features, objective values and exported returns on the original risk.
     Optional inclusive ``start_date``/``end_date`` restrict the input calendar
     explicitly, for example when Oracle covers only part of the backtest.
 
@@ -319,14 +367,60 @@ def optimize_strategy_from_csv(
     returned daily results/statistics use this allocation; ``allocation`` stores
     the chosen fraction. Metric inputs and exported trades retain trade-level RoR.
 
+    The CSV lists the latest openings first and writes floats to two decimal places.
     The default export is outside the source portfolio, under
     ``DATA_FOLDER/results/strategy_optimization/{portfolio_name}``. Callers may
     supply a data source for reproducible offline evaluation. The returned graph
     is available when ``show_plot=True``; histories are always retained. Their
     final entries describe the simplified winner, with ``generations + 1`` values.
     """
+    return _optimize_strategy_data(
+        lambda: load_strategy(portfolio_name, strategy_name),
+        portfolio_name,
+        mode,
+        optimizer_parameters=optimizer_parameters,
+        features_file=features_file,
+        metric=metric,
+        exit_slippage=exit_slippage,
+        fees_per_leg=fees_per_leg,
+        output_csv=output_csv,
+        market_data_source=market_data_source,
+        start_date=start_date,
+        end_date=end_date,
+        lookback_days=lookback_days,
+        observation_batch_size=observation_batch_size,
+        show_progress=show_progress,
+        show_plot=show_plot,
+        print_report=print_report,
+    )
+
+
+def _optimize_strategy_data(
+    data: StrategyData | Callable[[], StrategyData],
+    portfolio_name: str,
+    mode: OptimizationMode | str = OptimizationMode.ENTRY_FILTER,
+    *,
+    optimizer_parameters: Mapping[str, Any] | None = None,
+    features_file: Path | str | None = None,
+    metric: StrategyMetric = annualized_return,
+    exit_slippage: float = 0.0,
+    fees_per_leg: float = 0.0,
+    output_csv: Path | str | None = None,
+    market_data_source: MarketDataSource | None = None,
+    start_date: date | None = None,
+    end_date: date | None = None,
+    lookback_days: int = 400,
+    observation_batch_size: int | None = None,
+    show_progress: bool = True,
+    show_plot: bool = True,
+    print_report: bool = True,
+    save_output: bool = True,
+    initial_dnf: DNFOptimizationResult | None = None,
+) -> StrategyOptimizationResult:
+    """Evolve rules against a supplied strategy ledger and calendar."""
     selected_mode = OptimizationMode(mode)
     validate_slippage(exit_slippage)
+    fee = validate_fees_per_leg(fees_per_leg)
     if not callable(metric):
         raise TypeError("metric must be callable")
     validate_lookback_days(lookback_days)
@@ -341,16 +435,10 @@ def optimize_strategy_from_csv(
         )
     )
     data = select_strategy_dates(
-        load_strategy(portfolio_name, strategy_name), start_date, end_date
+        data() if callable(data) else data, start_date, end_date
     )
-    destination = (
-        Path(output_csv)
-        if output_csv is not None
-        else Path(settings.DATA_FOLDER)
-        / "results"
-        / "strategy_optimization"
-        / portfolio_name
-        / f"{data.path.stem}_{selected_mode.value}.csv"
+    destination = strategy_output_path(
+        output_csv, portfolio_name, f"{data.path.stem}_{selected_mode.value}.csv"
     )
     if destination.resolve() == data.path.resolve():
         raise ValueError("output_csv must differ from the source backtest CSV")
@@ -360,10 +448,10 @@ def optimize_strategy_from_csv(
     ):
         raise ValueError("output_csv must differ from the input feature YAML")
     conditions_path = destination.with_suffix(".conditions.yaml")
-    protected = (data.path, destination) + (
-        (Path(features_file),) if features_file is not None else ()
-    )
-    if conditions_path.resolve() in {path.resolve() for path in protected}:
+    protected = (Path(features_file),) if features_file is not None else ()
+    if conditions_path.resolve() in {
+        path.resolve() for path in (data.path, destination, *protected)
+    }:
         raise ValueError("condition YAML must differ from source and output files")
     market = _load_market(
         data,
@@ -380,6 +468,7 @@ def optimize_strategy_from_csv(
         selected_mode,
         exit_slippage,
         feature_device=(optimizer_parameters or {}).get("device"),
+        fees_per_leg=fee,
     )
     best, evaluator, objectives, fitness = _evolve(
         prepared,
@@ -388,6 +477,7 @@ def optimize_strategy_from_csv(
         optimizer_parameters,
         observation_batch_size,
         show_progress,
+        initial_dnf=initial_dnf,
     )
     evaluation = evaluator.evaluate(best.bounds[None], best.active_conjunctions[None])
     entered = evaluation.entered[0]
@@ -400,32 +490,7 @@ def optimize_strategy_from_csv(
     conditions = format_conditions(
         best.bounds, best.active_conjunctions, features, selected_mode
     )
-    save_conditions(
-        SavedConditions(
-            mode=selected_mode,
-            features=features,
-            bounds=best.bounds,
-            active=best.active_conjunctions,
-            exit_slippage=float(exit_slippage),
-            lookback_days=lookback_days,
-            start_date=data.dates[0],
-            end_date=data.dates[-1],
-        ),
-        conditions_path,
-        protected_paths=protected,
-    )
-    output = save_strategy(trades, destination, data.path)
-    figure = plot_objective_history(objectives) if show_plot else None
-    if print_report:
-        print(f"Strategy: {portfolio_name}/{data.path.stem}")
-        print(conditions)
-        print(f"Capital allocation: {allocation:.2%}")
-        print_strategy_statistics(statistics)
-        print(f"Optimized trades saved to: {output}")
-        print(f"Winning conditions saved to: {conditions_path}")
-    if show_plot:
-        plt.show()
-    return StrategyOptimizationResult(
+    result = StrategyOptimizationResult(
         selected_mode,
         best,
         features,
@@ -435,7 +500,76 @@ def optimize_strategy_from_csv(
         statistics,
         objectives,
         fitness,
-        output,
-        figure,
+        destination,
+        None,
         allocation,
     )
+    if save_output:
+        _save_strategy_conditions(
+            result,
+            data,
+            exit_slippage=exit_slippage,
+            lookback_days=lookback_days,
+            fees_per_leg=fee,
+            protected_paths=protected,
+        )
+        save_strategy(result.trades, destination, data.path, format_csv=True)
+    if show_plot:
+        result = replace(result, figure=plot_objective_history(objectives))
+    if print_report:
+        _print_strategy_report(
+            portfolio_name, data.path.stem, destination, statistics, allocation, result
+        )
+    if show_plot:
+        plt.show()
+    return result
+
+
+def _save_strategy_conditions(
+    result: StrategyOptimizationResult,
+    data: StrategyData,
+    *,
+    exit_slippage: float = 0.0,
+    lookback_days: int = 400,
+    fees_per_leg: float = 0.0,
+    protected_paths: tuple[Path, ...] = (),
+) -> None:
+    """Save the winning conditions against the calendar used for evolution."""
+    protected = (data.path, *protected_paths)
+    if result.output_csv.resolve() in {path.resolve() for path in protected}:
+        raise ValueError("output_csv must differ from protected input files")
+    save_conditions(
+        SavedConditions(
+            mode=result.mode,
+            features=result.features,
+            bounds=result.optimization.bounds,
+            active=result.optimization.active_conjunctions,
+            exit_slippage=float(exit_slippage),
+            lookback_days=lookback_days,
+            start_date=data.dates[0],
+            end_date=data.dates[-1],
+            fees_per_leg=fees_per_leg,
+            format_csv=True,
+        ),
+        result.conditions_yaml,
+        protected_paths=(result.output_csv, *protected),
+    )
+
+
+def _print_strategy_report(
+    portfolio_name: str,
+    strategy_stem: str,
+    output_csv: Path,
+    statistics: PortfolioStatistics,
+    allocation: float,
+    rules: StrategyOptimizationResult | None,
+) -> None:
+    """Print the final ledger's statistics and any rules used to select its trades."""
+    print(f"Strategy: {portfolio_name}/{strategy_stem}")
+    if rules is not None:
+        print(rules.conditions)
+    print(f"Capital allocation: {allocation:.2%}")
+    print_strategy_statistics(statistics)
+    print(f"Optimized trades saved to: {output_csv}")
+    if rules is not None:
+        print(f"Winning conditions saved to: {rules.conditions_yaml}")

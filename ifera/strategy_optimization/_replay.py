@@ -27,7 +27,7 @@ def apply_strategy_conditions(
     """Recreate a strategy CSV using a saved entry filter and/or exit predicate.
 
     Reuse the YAML's frozen feature definitions, date window, indicator lookback,
-    and whole-combination exit slippage. Market data is loaded in the same way as
+    exit slippage, and per-leg fees. Market data is loaded in the same way as
     optimization, including Oracle/Yahoo/event caches unless an offline source
     is supplied. Identical input/market data reproduces the original export.
 
@@ -68,6 +68,7 @@ def apply_strategy_conditions(
         saved.features,
         saved.mode,
         saved.exit_slippage,
+        fees_per_leg=saved.fees_per_leg,
         feature_device=device,
     )
     evaluator = StrategyEvaluator(
@@ -79,4 +80,9 @@ def apply_strategy_conditions(
     evaluation = evaluator.evaluate(
         saved.bounds.to(selected_device)[None], saved.active.to(selected_device)[None]
     )
-    return save_strategy(winning_trades(prepared, evaluation), destination, data.path)
+    return save_strategy(
+        winning_trades(prepared, evaluation),
+        destination,
+        data.path,
+        format_csv=saved.format_csv,
+    )

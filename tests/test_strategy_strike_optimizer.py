@@ -13,8 +13,38 @@ from ifera.strategy_optimization import (
     StrikeMethod,
     optimize_strike_selection_from_csv,
 )
+from ifera.strategy_optimization._strike_selection import (
+    StrikeLedger,
+    StrikeStrategyType,
+    select_strike_ledger_trades,
+)
 
 _DAILY_SCHEMA = {"symbol": pl.String, "date": pl.Date, "close": pl.Float64}
+
+
+def test_select_strike_ledger_trades_remaps_indices_and_keeps_calendar(tmp_path):
+    days = (date(2024, 6, 3), date(2024, 6, 4), date(2024, 6, 5))
+    trades = pl.DataFrame(
+        {
+            "opened": [datetime(day.year, day.month, day.day, 13) for day in days],
+            "symbol": ["SPX"] * 3,
+            "right": ["call"] * 3,
+            "trade_index": [0, 1, 2],
+        }
+    )
+    ledger = StrikeLedger(
+        tmp_path / "original.csv", trades, days, StrikeStrategyType.LONG_CALL
+    )
+    accepted = pl.DataFrame({"Opened": ["Jun 5, 2024 1:00PM", "2024-06-04 13:00:00"]})
+
+    selected = select_strike_ledger_trades(ledger, accepted)
+
+    assert selected.trades.equals(
+        trades.slice(1).with_columns(pl.Series("trade_index", [0, 1]))
+    )
+    assert selected.dates == days
+    assert selected.path == ledger.path
+    assert selected.option_type == ledger.option_type
 
 
 class _OfflineMarket:
@@ -287,6 +317,7 @@ def test_search_picks_stop_and_target_with_separate_slippage_and_ignores_stale_m
         entry_slippage=0.25,
         stop_loss_slippage=0.25,
         profit_taking_slippage=0.1,
+        profit_target_limit=False,
         output_csv=output,
     )
 
@@ -309,11 +340,22 @@ def test_search_picks_stop_and_target_with_separate_slippage_and_ignores_stale_m
     assert result.trades["P/L"].to_list() == pytest.approx([115.0, -250.0, 175.0])
     assert result.trades["Risk"].to_list() == pytest.approx([325.0] * 3)
     expected = [115.0 / 325 * 100, 0.0, -250.0 / 325 * 100, 175.0 / 325 * 100]
+    assert result.trades["ROR"].to_list() == pytest.approx(
+        [expected[0], expected[2], expected[3]]
+    )
     assert result.daily_results["ror_pct"].to_list() == pytest.approx(expected)
     assert result.daily_results["traded"].to_list() == [True, False, True, True]
     assert result.objective_value == pytest.approx(sum(expected))
     assert result.output_csv == output
-    assert pl.read_csv(output)["Legs"].to_list() == result.trades["Legs"].to_list()
+    exported = pl.read_csv(output, infer_schema=False)
+    assert exported["Legs"].to_list() == result.trades["Legs"].reverse().to_list()
+    assert exported.select(
+        "Opened", "Quantity", "Close Price", "P/L", "Risk", "ROR"
+    ).rows() == [
+        ("2024-06-06 13:00:00", "1", "0.00", "175.00", "325.00", "53.85"),
+        ("2024-06-05 13:00:00", "1", "4.25", "-250.00", "325.00", "-76.92"),
+        ("2024-06-03 13:00:00", "1", "0.60", "115.00", "325.00", "35.38"),
+    ]
     assert {(row["trade_index"], row["strike"]) for row in market.path_requests} == {
         (index, strike) for index in range(3) for strike in (100, 105)
     }
@@ -372,21 +414,69 @@ def test_max_mid_price_limits_the_net_quote_before_entry_slippage(prepare_run):
         {"offset": [120]},
         market,
     )
-    default = prepare_run(*args, max_invalid_fraction=0.5, entry_slippage=0.25)
-    expanded = prepare_run(*args, max_mid_price=101, entry_slippage=0.25)
+    capped = prepare_run(
+        *args, max_mid_price=100, max_invalid_fraction=0.5, entry_slippage=0.25
+    )
+    default = prepare_run(*args, entry_slippage=0.25)
 
-    assert default.daily_results["traded"].to_list() == [True, False]
-    assert default.trades["Open Price"].to_list() == [100.25]
-    assert expanded.daily_results["traded"].to_list() == [True, True]
-    assert expanded.trades["Open Price"].to_list() == [100.25, 101.25]
+    assert capped.daily_results["traded"].to_list() == [True, False]
+    assert capped.trades["Open Price"].to_list() == [100.25]
+    assert default.daily_results["traded"].to_list() == [True, True]
+    assert default.trades["Open Price"].to_list() == [100.25, 101.25]
 
 
-@pytest.mark.parametrize("cap", [-1.0, float("inf"), 0.1])
-def test_invalid_max_mid_price_fails_before_loading_quotes(prepare_run, cap):
+@pytest.mark.parametrize(
+    "kind,financing,spread,second_mid,risk_cap",
+    [
+        ("Short Call Spread", "credit", True, 2.75, 325.0),
+        ("Long Call Spread", "debit", True, 3.25, 225.0),
+        ("Long Call", "debit", False, 3.25, 325.0),
+    ],
+)
+def test_max_risk_caps_filled_dollar_risk_before_fees(
+    prepare_run, kind, financing, spread, second_mid, risk_cap
+):
+    days = [date(2024, 6, 3), date(2024, 6, 4)]
+    chains = {
+        day: [(100, mid - 0.125, mid + 0.125, 0.4)]
+        for day, mid in zip(days, (3.0, second_mid), strict=True)
+    }
+    if spread:
+        for quotes in chains.values():
+            quotes.append((105, 0.875, 1.125, 0.2))
+    market = _OfflineMarket(chains, dict.fromkeys(days, 104.0))
+    result = prepare_run(
+        days,
+        kind,
+        financing,
+        {"delta": [0.4]},
+        {"offset": [5]} if spread else None,
+        market,
+        entry_slippage=0.25,
+        fees_per_leg=0.4,
+        max_invalid_fraction=0.5,
+        max_risk=risk_cap,
+    )
+
+    assert result.daily_results["traded"].to_list() == [True, False]
+    assert result.trades["Risk"].to_list() == [risk_cap]
+
+
+@pytest.mark.parametrize(
+    "limit,cap",
+    [
+        ("max_mid_price", -1.0),
+        ("max_mid_price", float("inf")),
+        ("max_mid_price", 0.1),
+        ("max_risk", -1.0),
+        ("max_risk", float("nan")),
+    ],
+)
+def test_invalid_entry_caps_fail_before_loading_quotes(prepare_run, limit, cap):
     day = date(2024, 6, 3)
     market = _OfflineMarket({}, {})
 
-    with pytest.raises(ValueError, match="max_mid_price"):
+    with pytest.raises(ValueError, match=limit):
         prepare_run(
             [day],
             "Long Call",
@@ -394,7 +484,7 @@ def test_invalid_max_mid_price_fails_before_loading_quotes(prepare_run, cap):
             {"delta": [0.4]},
             None,
             market,
-            max_mid_price=cap,
+            **{limit: cap},
         )
     assert not market.entry_requests
 

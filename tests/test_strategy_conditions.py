@@ -140,6 +140,8 @@ def test_sparse_roundtrip_preserves_entry_exits_and_daily_returns(tmp_path, mode
     assert "unused_event" not in document["features"]
     assert restored.mode == mode
     assert restored.exit_slippage == 0.05
+    assert "fees_per_leg" not in document["execution"]
+    assert restored.fees_per_leg == 0.0
     assert restored.lookback_days == 200
     assert restored.start_date == date(2024, 1, 8)
     assert restored.end_date == date(2024, 1, 12)
@@ -280,6 +282,9 @@ def test_invalid_versions_are_rejected(tmp_path, version):
         ("execution", "lookback_days", 0, "lookback_days"),
         ("execution", "lookback_days", True, "lookback_days"),
         ("execution", "exit_slippage", -0.1, "exit_slippage"),
+        ("execution", "fees_per_leg", -0.1, "fees_per_leg"),
+        ("execution", "fees_per_leg", True, "fees_per_leg"),
+        ("execution", "format_csv", "true", "format_csv"),
         ("execution", "start_date", "2025-01-01", "start_date"),
         ("rules", "entry_filter", None, "must be a list"),
         ("rules", "unknown", [], "exactly fields"),
@@ -391,6 +396,7 @@ def test_invalid_save_inputs_do_not_create_output_or_directories(tmp_path, probl
     "kwargs",
     [
         {"exit_slippage": -1},
+        {"fees_per_leg": float("inf")},
         {"lookback_days": 0},
         {"start_date": datetime(2024, 1, 1)},
         {"start_date": date(2025, 1, 1)},

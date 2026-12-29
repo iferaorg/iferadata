@@ -67,6 +67,59 @@ def test_callback_observes_each_complete_population_without_tensor_copies(monkey
     assert result.fitness == calls[-1][2]
 
 
+def test_penalty_transition_rescores_parents_and_keeps_prior_callback_scores(
+    monkeypatch,
+):
+    optimizer = EvolutionaryDNFOptimizer(
+        1,
+        1,
+        max_conjunctions=1,
+        survival_rate=0.5,
+        selection_threshold=0.75,
+        crossover_rate=0,
+        mutation_rate=0,
+        conjunction_mutation_rate=0,
+        boolean_complexity_penalty=1,
+        continuous_complexity_penalty=0.5,
+        complexity_penalty_percentage=20,
+        objective_batch_size=2,
+        device="cpu",
+        seed=11,
+    )
+    evaluations = []
+    observations = []
+
+    def initialize(population, _generator):
+        population.bounds[..., 0] = 0
+        population.bounds[..., 1] = 1
+        population.bounds[0, 0, :, 0] = torch.tensor([1.0, 0.25])
+        population.active.fill_(True)
+
+    def objective(bounds, _active):
+        evaluations.append(bounds.shape[0])
+        return torch.where(bounds[:, 0, 0, 0] == 1, 10.0, 8.0)
+
+    def observe(generation, bounds, _active, values, scores):
+        observations.append((generation, bounds, values, scores))
+
+    monkeypatch.setattr(optimizer, "_initialize", initialize)
+    optimizer.set_evaluation_callback(observe)
+    result = optimizer.optimize(objective, max_population=4, generations=2)
+
+    assert [generation for generation, *_ in observations] == [0, 1, 2]
+    assert [int((bounds[:, 0, 0, 0] == 1).sum()) for _, bounds, *_ in observations] == [
+        1,
+        3,
+        1,
+    ]
+    for _, _, values, scores in observations[:2]:
+        torch.testing.assert_close(scores, values)
+    _, _, values, scores = observations[2]
+    torch.testing.assert_close(scores, torch.where(values == 10, values / 2.5, values))
+    assert result.fitness == result.objective_value == 8
+    assert result.evaluations == sum(evaluations) == 8
+
+
 def test_callback_setter_replaces_disables_and_preserves_registration_across_runs():
     """Setter changes take effect and each run restarts generation numbering."""
     optimizer = EvolutionaryDNFOptimizer(1, 0, device="cpu", seed=5)

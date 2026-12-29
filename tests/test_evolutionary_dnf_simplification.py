@@ -60,14 +60,14 @@ def test_generic_optimizer_keeps_simplification_disabled_by_default():
 
 
 @pytest.mark.parametrize("value", [0.0, 1.0])
-def test_boolean_literal_is_removed_as_a_whole_interval(value):
-    source = torch.tensor([[[value, value]]])
+def test_repeated_boolean_literal_is_removed_in_one_step(value):
+    source = torch.full((2, 1, 2), value)
     original = source.clone()
     optimizer = _optimizer(source, boolean_count=1)
     result = optimizer.optimize(_constant, max_population=4, generations=0)
 
-    assert result.bounds.tolist() == [[[0.0, 1.0]]]
-    assert result.active_conjunctions.tolist() == [True]
+    assert result.bounds.tolist() == [[[0.0, 1.0]]] * 2
+    assert result.active_conjunctions.tolist() == [True, True]
     assert result.boolean_conditions == 0
     assert result.fitness == 1.0
     assert result.simplification_steps == 1
@@ -81,8 +81,10 @@ def test_boolean_literal_is_removed_as_a_whole_interval(value):
     _assert_result_matches_objective(optimizer, result)
 
 
-def test_continuous_restrictions_are_removed_one_endpoint_at_a_time():
-    optimizer = _optimizer([[[0.25, 0.75]]], continuous_complexity_penalty=1.0)
+def test_each_continuous_side_is_removed_across_all_thresholds_in_one_trial():
+    optimizer = _optimizer(
+        [[[0.25, 0.75]], [[0.125, 0.5]]], continuous_complexity_penalty=1.0
+    )
     observed = []
 
     def objective(bounds, active):
@@ -91,11 +93,14 @@ def test_continuous_restrictions_are_removed_one_endpoint_at_a_time():
 
     result = optimizer.optimize(objective, max_population=4, generations=0)
 
-    assert result.bounds.tolist() == [[[0.0, 1.0]]]
+    assert result.bounds.tolist() == [[[0.0, 1.0]]] * 2
     neighbors = observed[4:]
     assert len(neighbors) == 3
-    assert sorted(neighbors[:2]) == sorted([[[[0.0, 0.75]]], [[[0.25, 1.0]]]])
-    assert neighbors[-1] == [[[0.0, 1.0]]]
+    assert sorted(neighbors[:2]) == [
+        [[[0.0, 0.75]], [[0.0, 0.5]]],
+        [[[0.25, 1.0]], [[0.125, 1.0]]],
+    ]
+    assert neighbors[-1] == result.bounds.tolist()
     assert result.simplification_steps == 2
     assert result.simplification_evaluations == 3
     assert result.evaluations == 7
@@ -148,6 +153,41 @@ def test_lower_raw_objective_is_accepted_when_penalized_fitness_improves():
     assert result.bounds.tolist() == [[[0.0, 1.0]]]
     assert result.simplification_steps == 1
     _assert_result_matches_objective(optimizer, result, objective)
+
+
+@pytest.mark.parametrize("simplify", [False, True])
+def test_zero_penalty_percentage_applies_penalties_only_during_simplification(
+    monkeypatch, simplify
+):
+    optimizer = _optimizer(
+        [[[0.4, 1.0]]],
+        continuous_complexity_penalty=1.0,
+        complexity_penalty_percentage=0,
+        simplify=simplify,
+    )
+    initialize_restricted = optimizer._initialize
+    population_scores = []
+
+    def initialize(population, generator):
+        initialize_restricted(population, generator)
+        population.bounds[-1, 0, 0, 0] = 0.0
+
+    def objective(bounds, _active):
+        return torch.where(bounds[:, 0, 0, 0] == 0, 9.0, 10.0)
+
+    monkeypatch.setattr(optimizer, "_initialize", initialize)
+    optimizer.set_evaluation_callback(
+        lambda _generation, _bounds, _active, _values, scores: population_scores.append(
+            scores.tolist()
+        )
+    )
+    result = optimizer.optimize(objective, max_population=4, generations=0)
+
+    assert population_scores == [[10.0, 10.0, 10.0, 9.0]]
+    removals = int(simplify)
+    assert result.simplification_steps == result.simplification_evaluations == removals
+    assert result.evaluations == 4 + removals
+    assert result.objective_value == result.fitness == (9.0 if simplify else 10.0)
 
 
 @pytest.mark.parametrize("penalty,restricted_value", [(0.0, 1.0), (0.5, 1.5)])
@@ -207,9 +247,10 @@ def test_active_flags_and_inactive_restrictions_are_preserved_across_multiple_cl
     torch.testing.assert_close(result.bounds[1], initial[1])
     assert result.bounds[[0, 2], :, 0].eq(0).all()
     assert result.bounds[[0, 2], :, 1].eq(1).all()
-    assert result.simplification_steps == 5
-    assert result.simplification_evaluations == 15
-    assert result.evaluations == 19
+    # True and false count separately, as do the continuous lower and upper bounds.
+    assert result.simplification_steps == 4
+    assert result.simplification_evaluations == 10
+    assert result.evaluations == 14
     assert result.boolean_conditions == result.continuous_conditions == 0
     _assert_result_matches_objective(optimizer, result)
 
@@ -353,6 +394,18 @@ def test_unrelated_trial_runtime_error_is_not_retried():
 def test_simplification_option_requires_boolean(value):
     with pytest.raises(ValueError, match="simplify"):
         EvolutionaryDNFOptimizer(1, 0, simplify=value, device="cpu")
+
+
+@pytest.mark.parametrize(
+    "value", [-1, 101, float("nan"), float("inf"), True, "50", None]
+)
+def test_complexity_penalty_percentage_requires_a_number_between_zero_and_one_hundred(
+    value,
+):
+    with pytest.raises(ValueError, match="complexity_penalty_percentage"):
+        EvolutionaryDNFOptimizer(
+            1, 0, complexity_penalty_percentage=value, device="cpu"
+        )
 
 
 @pytest.mark.skipif(not torch.cuda.is_available(), reason="CUDA unavailable")
