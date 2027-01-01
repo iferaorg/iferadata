@@ -262,6 +262,24 @@ def test_strike_selection_summary_includes_both_legs_and_exit_percentages():
     )
 
 
+def test_strike_selection_summary_names_the_exit_methods():
+    winner = StrikeGridConfiguration(
+        StrikeMethod("delta", 0.25),
+        None,
+        StrikeMethod("moneyness", -0.05),
+        StrikeMethod("ror", 150.0),
+    )
+    assert _format_strike_selection(winner) == (
+        "leg 1 delta=0.25, stop loss=moneyness(-0.05%), profit target=ror(150%)"
+    )
+    assert (
+        _format_strike_selection(
+            replace(winner, stop_loss=StrikeMethod("percent", -50.0)), compact=True
+        )
+        == "delta(0.25) SL=percent(-50%) PT=ror(150%)"
+    )
+
+
 def test_iteration_progress_keeps_strike_best_separate_from_current_entry_score():
     progress = Mock()
     _update_iteration_progress(progress, 2, best=3.5, stage="entry filter")

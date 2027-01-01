@@ -25,6 +25,7 @@ from ifera.allocation._portfolio_returns import validate_fees_per_leg
 
 from ._output import save_strategy
 from ._strike_config import (
+    ExitThreshold,
     StrikeGrid,
     StrikeMethod,
     load_strike_grid,
@@ -59,12 +60,12 @@ _EXIT_NAMES = ("expiration", "stop_loss", "profit_target")
 
 @dataclass(frozen=True, slots=True)
 class StrikeGridConfiguration:
-    """One strike, stop-loss and profit-target configuration."""
+    """One strike and exit configuration. Numeric exits use premium percentages."""
 
     first_leg: StrikeMethod
     second_leg: StrikeMethod | None
-    stop_loss: float | None
-    profit_target: float | None
+    stop_loss: ExitThreshold
+    profit_target: ExitThreshold
 
 
 class _WinningConfigurations(Sequence[StrikeGridConfiguration]):
@@ -117,13 +118,13 @@ class _WinningConfigurations(Sequence[StrikeGridConfiguration]):
 
 @dataclass(frozen=True)
 class StrikeOptimizationResult:
-    """Winning configurations and trade accounting for the first in grid order."""
+    """Filtered winning configurations and accounting for the first retained winner."""
 
     strategy_type: StrikeStrategyType
     first_leg: StrikeMethod
     second_leg: StrikeMethod | None
-    stop_loss: float | None
-    profit_target: float | None
+    stop_loss: ExitThreshold
+    profit_target: ExitThreshold
     objective_value: float
     trades: pl.DataFrame
     daily_results: pl.DataFrame
@@ -150,10 +151,11 @@ class _ExitSettings:
 
 @dataclass(frozen=True)
 class _MinuteMarks:
-    """Dense minute midpoints for only the requested contracts."""
+    """Contract midpoints and optional underlying prices by minute."""
 
     mids: FloatArray
     quote_rows: IndexArray
+    spots: FloatArray | None = None
 
     def for_legs(
         self, first: IndexArray, second: IndexArray, spread_width: FloatArray | None
@@ -173,6 +175,18 @@ class _MinuteMarks:
             np.clip(marks, 0.0, upper, out=marks)
         return marks
 
+    def underlying_prices(
+        self, priced: _PricedTrades, *, spread: bool
+    ) -> FloatArray | None:
+        """Use only the selected contracts so replay sees the same spot observations."""
+        if self.spots is None:
+            return None
+        spots = self.spots[self.quote_rows[priced.first]]
+        if spread:
+            wing = self.spots[self.quote_rows[priced.second]]
+            np.copyto(spots, wing, where=np.isnan(spots))
+        return spots
+
 
 def _load_minute_marks(
     ledger: StrikeLedger,
@@ -187,6 +201,11 @@ def _load_minute_marks(
     contracts = selected.contracts(ledger).with_row_index("path_index")
     quote_rows[contracts["quote_index"].to_numpy()] = contracts["path_index"].to_numpy()
     mids = np.full((contracts.height, _SESSION_MINUTES), np.nan)
+    needs_spot = any(
+        isinstance(level, StrikeMethod) and level.method == "moneyness"
+        for level in grid.stop_losses
+    )
+    spots = np.full_like(mids, np.nan) if needs_spot else None
     for requests in contracts.iter_slices(_PATH_BATCH_SIZE):
         paths = source.load_paths(
             requests.select("trade_index", "opened", "symbol", "right", "strike")
@@ -213,18 +232,25 @@ def _load_minute_marks(
             & pl.col("ask").is_finite()
             & (pl.col("bid") >= 0)
             & (pl.col("ask") >= pl.col("bid"))
-        )
-        indices, minutes, prices = valid.select(
-            "path_index",
+        ).with_columns(
             (
                 pl.col("datetime").dt.hour().cast(pl.Int32) * 60
                 + pl.col("datetime").dt.minute().cast(pl.Int32)
                 - _OPEN_MINUTE
             ).alias("minute"),
-            ((pl.col("bid") + pl.col("ask")) / 2).alias("mid"),
-        ).get_columns()
-        mids[indices.to_numpy(), minutes.to_numpy()] = prices.to_numpy()
-    return _MinuteMarks(mids, quote_rows)
+        )
+        indices = valid["path_index"].to_numpy()
+        minutes = valid["minute"].to_numpy()
+        mids[indices, minutes] = ((valid["bid"] + valid["ask"]) / 2).to_numpy()
+        if spots is not None:
+            if "underlying_price" not in valid:
+                raise ValueError(
+                    "Moneyness stops require underlying_price in option paths"
+                )
+            prices = valid["underlying_price"].cast(pl.Float64).to_numpy()
+            known = np.isfinite(prices) & (prices > 0)
+            spots[indices[known], minutes[known]] = prices[known]
+    return _MinuteMarks(mids, quote_rows, spots)
 
 
 @dataclass(frozen=True)
@@ -316,6 +342,15 @@ class _Search:
             if self.ledger.option_type.spread
             else None
         )
+        moneyness = self.paths.underlying_prices(
+            priced, spread=spread_width is not None
+        )
+        if moneyness is not None:
+            # Entry validation requires the first leg to be the most ITM leg of a spread.
+            strikes = priced.first_strike[:, None]
+            moneyness -= strikes
+            moneyness *= 100.0 if self.ledger.option_type.right == "call" else -100.0
+            moneyness /= strikes
         paths = StrikePaths(
             torch.as_tensor(
                 self.paths.for_legs(priced.first, priced.second, spread_width),
@@ -329,6 +364,9 @@ class _Search:
             self.ledger.option_type.credit,
             fees_per_side=self.settings.fees_per_leg
             * (2 if self.ledger.option_type.spread else 1),
+            moneyness=(
+                None if moneyness is None else torch.as_tensor(moneyness, device=device)
+            ),
         )
         return score_exit_grid(
             paths,
@@ -342,27 +380,32 @@ class _Search:
             memory_fraction=self.settings.memory_fraction,
             min_win_rate=self.settings.min_win_rate,
             max_win_rate=self.settings.max_win_rate,
+            filter_ties=True,
         )
 
 
 def _winning_ledger(
-    ledger: StrikeLedger,
-    selected: SelectedStrikes,
+    search: _Search,
     priced: _PricedTrades,
     winner: ExitGridWinner,
 ) -> pl.DataFrame:
     """Produce a new one-contract backtest ledger from the winning fills."""
+    ledger, selected = search.ledger, search.selected
     opens, symbols = (
         ledger.trades[priced.trade_indices].select("opened", "symbol").get_columns()
     )
     reasons = winner.exit_reason.cpu().tolist()
-    exits = winner.exit_indices.cpu().tolist()
+    exits = winner.exit_indices.cpu().numpy()
+    early = exits >= 0
+    closing_spots = selected.settlement[priced.trade_indices]
+    spots = search.paths.underlying_prices(priced, spread=ledger.option_type.spread)
+    closing_spots[early] = np.nan if spots is None else spots[early, exits[early]]
     close_times = [
         (
             datetime.combine(opened.date(), time(16))
             if minute < 0
             else datetime.combine(opened.date(), time(9, 30))
-            + timedelta(minutes=minute)
+            + timedelta(minutes=int(minute))
         )
         for opened, minute in zip(opens, exits, strict=True)
     ]
@@ -397,14 +440,11 @@ def _winning_ledger(
             "Max Loss": priced.risk * 100,
             "Max Profit": priced.max_profit * 100,
             "Price at Open": selected.spot[priced.trade_indices],
-            "Price at Close": [
-                float(selected.settlement[index]) if reason == 0 else None
-                for index, reason in zip(priced.trade_indices, reasons, strict=True)
-            ],
+            "Price at Close": closing_spots,
         }
     ).with_columns(
         pl.col("Opened", "Closed").dt.strftime("%Y-%m-%d %H:%M:%S"),
-        pl.col("Max Profit", "Reward/Risk").fill_nan(None),
+        pl.col("Max Profit", "Reward/Risk", "Price at Close").fill_nan(None),
     )
 
 
@@ -422,7 +462,7 @@ def _finite_setting(name: str, value: float, minimum: float, maximum: float) -> 
 def _search_grid(
     search: _Search, metric: StrategyMetric, show_progress: bool
 ) -> StrikeOptimizationResult:
-    """Retain all top configurations and accounting for the first one."""
+    """Collect filtered exit ties for every strike pair with the best score."""
     ledger, selected = search.ledger, search.selected
     candidates = np.flatnonzero(selected.valid_pairs)
     trade_days = search.trade_days()
@@ -444,7 +484,7 @@ def _search_grid(
     if best is None:
         raise ValueError("No strike and exit path satisfies the win-rate bounds")
     index, priced, winner = best
-    trades = _winning_ledger(ledger, selected, priced, winner)
+    trades = _winning_ledger(search, priced, winner)
     traded = np.zeros(len(ledger.dates), dtype=np.bool_)
     traded[trade_days[priced.trade_indices].cpu().numpy()] = True
     first, second = selected.pairs[index]
@@ -526,7 +566,9 @@ def optimize_strike_selection_from_csv(
     The position midpoint before slippage must exceed ``min_mid_price``.
     Optional inclusive caps are ``max_mid_price`` in option price points and
     ``max_risk`` in dollars using the filled entry premium before fees.
-    Stop and target percentages are relative to the filled entry premium.
+    Exit methods use the filled entry premium (percent) or maximum loss (ror).
+    A moneyness stop triggers when the most ITM leg reaches its signed
+    percentage threshold, measured relative to its strike.
     Slippage values are adverse option points for the whole position.
     With ``profit_target_limit=True``, a target fills at its exact trigger
     price without slippage. Set it to False to fill at the triggering
@@ -538,8 +580,10 @@ def optimize_strike_selection_from_csv(
     The optional win-rate bounds are inclusive fractions in [0, 1]. A win is
     a filled trade with positive realized profit after costs. Only paths
     within both bounds are scored.
-    Every configuration with the highest score is returned in
-    ``winning_configurations``. Trade accounting uses the first in grid order.
+    For exact ties that differ only in one exit, ``winning_configurations``
+    keeps the disabled choice if tied, otherwise the lowest and highest
+    tied values per method. Both filters use the original ties. Trade
+    accounting uses the first retained configuration in grid order.
     The CSV lists the latest openings first and writes floats to two decimal places.
     Set ``ignore_fees_for_output=True`` to export P/L and ROR before fees.
     The optimization and returned results still use ``fees_per_leg``.

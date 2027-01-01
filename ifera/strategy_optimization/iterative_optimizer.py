@@ -17,6 +17,7 @@ from ._evaluation import OptimizationMode
 from ._optimizer_history import prepare_optimizer_history, save_optimizer_history
 from ._output import save_strategy, strategy_output_path
 from ._reporting import allocated_strategy_statistics, plot_objective_history
+from ._strike_config import ExitThreshold, StrikeMethod
 from ._strike_data import StrikeMarketDataSource
 from ._strike_selection import (
     StrikeLedger,
@@ -41,6 +42,16 @@ from .strike_optimizer import (
 )
 
 
+def _format_exit(threshold: ExitThreshold) -> str:
+    """Keep the basis visible when reporting a named exit."""
+    if threshold is None:
+        return "off"
+    if isinstance(threshold, StrikeMethod):
+        value = str(threshold.value).removesuffix(".0")
+        return f"{threshold.method}({value}%)"
+    return str(threshold).removesuffix(".0") + "%"
+
+
 def _format_strike_selection(
     configuration: StrikeGridConfiguration | StrikeOptimizationResult,
     *,
@@ -52,10 +63,8 @@ def _format_strike_selection(
         for leg in (configuration.first_leg, configuration.second_leg)
         if leg is not None
     ]
-    stop, target = (
-        "off" if value is None else str(value).removesuffix(".0") + "%"
-        for value in (configuration.stop_loss, configuration.profit_target)
-    )
+    stop = _format_exit(configuration.stop_loss)
+    target = _format_exit(configuration.profit_target)
     if compact:
         methods = "/".join(f"{name}({value})" for name, value in legs)
         return f"{methods} SL={stop} PT={target}"

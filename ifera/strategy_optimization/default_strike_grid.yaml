@@ -29,16 +29,27 @@ second_leg:
       - {start: 0.51, stop: 0.99, step: 0.01}
     percent: *second_percent
     offset: *second_offset
-# Use null to disable the stop or target as a separate grid choice.
+# Methods combine into one list per exit. A null adds one choice to disable that stop or target.
+# percent uses the entry price and ror uses the position's initial risk.
 stop_loss:
-  - {start: -500, stop: -200, step: 25}
-  - {start: -200, stop: -100, step: 10}
-  - {start: -100, stop: -5, step: 5}
-  - null
+  # Debit positions use only entry-price stops above -100% (-95% to -5% here).
+  percent:
+    - {start: -500, stop: -200, step: 25}
+    - {start: -200, stop: -100, step: 10}
+    - {start: -100, stop: -5, step: 5}
+    - null
+  ror:
+    - {start: -95, stop: -5, step: 5}
+  # A spread uses its most in-the-money leg. Negative thresholds are out of the money.
+  moneyness:
+    - {start: -0.20, stop: 0.20, step: 0.01}
 profit_target:
-  - {start: 5, stop: 100, step: 5}
-  - {start: 100, stop: 200, step: 10}
-  - {start: 200, stop: 500, step: 25}
-  - {start: 500, stop: 1000, step: 50}
-  - {start: 1000, stop: 1500, step: 100}
-  - null
+  # Credit positions use only entry-price targets below 100% (5% to 95% here).
+  percent: &target_ranges
+    - {start: 5, stop: 100, step: 5}
+    - {start: 100, stop: 200, step: 10}
+    - {start: 200, stop: 500, step: 25}
+    - {start: 500, stop: 1000, step: 50}
+    - {start: 1000, stop: 1500, step: 100}
+    - null
+  ror: *target_ranges

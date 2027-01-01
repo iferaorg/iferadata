@@ -99,11 +99,17 @@ print(len(winner.winning_configurations), winner.winning_configurations[:5])
 print(winner.objective_value, winner.trades)
 ```
 
-The result's `winning_configurations` sequence lists every configuration with
-the exact highest objective, in grid order. Each record contains both strike
-methods and its stop and target settings. The top-level settings, trade ledger,
-daily percentage RoR, and optional `output_csv` describe the first configuration
-in that sequence. Floating-point columns are written to CSV with two decimals.
+The result's `winning_configurations` sequence summarizes exact ties for the
+highest objective in grid order. For each leg pair and profit target, it keeps
+only the disabled stop if that choice tied. Otherwise it keeps the lowest and
+highest tied stop for each method. The same rule applies to targets with the
+legs and stop held fixed. Both rules use the original ties, and a configuration
+must pass both to appear in the sequence. Filtering leaves the score and
+`evaluated` count unchanged.
+
+The top-level settings, trade ledger, daily percentage RoR, and optional
+`output_csv` describe the first retained configuration. Floating-point
+columns are written to CSV with two decimals.
 Scoring and the in-memory result use full precision. Custom metrics receive a
 floating tensor shaped
 `(candidates, market days)` with zero for days without trades. The optimizer
@@ -134,9 +140,36 @@ second_leg:
     delta: [0.1, 0.2]
     offset: [5, 10, 15]
     std30: [-0.1, 0.1, 0.25]
-stop_loss: [{start: -200, stop: -100, step: 25}, -50, null]
-profit_target: [25, 50, 75, null]
+stop_loss:
+  percent: [{start: -200, stop: -100, step: 25}, -50, null]
+  ror: [-50, -25]
+  moneyness: [-0.1, 0, 0.1]
+profit_target:
+  percent: [25, 50, 75, null]
+  ror: [50, 100, 150]
 ```
+
+Each configuration picks one stop and one target. The optimizer combines
+the choices within each dimension in `percent`, `ror`, then `moneyness` order.
+It keeps equal values from different methods as distinct choices. A `null`
+in any method adds one disabled choice at the end of that dimension.
+
+- `percent` measures P/L against the filled entry premium. Debit stops must
+  exceed -100% and credit targets must be below 100%.
+- `ror` measures P/L against the maximum loss at entry. For a credit spread,
+  risk is the strike width minus the filled credit. For a debit position,
+  risk is the filled debit. RoR stops must exceed -100%. RoR targets can
+  reach or exceed 100% for both credit and debit positions.
+- `moneyness` is available only for stops. It triggers when the most ITM
+  leg reaches or exceeds the configured percentage, even if the trade is
+  profitable. Calls use `100 * (spot - strike) / strike` and puts use
+  `100 * (strike - spot) / strike`, as in `position_itm_pct`. A negative
+  threshold can trigger while the option is still out of the money.
+
+Named exits appear in the results as `StrikeMethod(method, value)`. A bare
+list such as `stop_loss: [-50, null]` retains the original premium-based
+behavior and numeric results. Numeric exits in a `StrikeGridConfiguration`
+also retain that meaning.
 
 First-leg `percent` and `std30` targets offset the underlying price in the
 call direction, with the sign reversed for puts. `std30` uses the sample
@@ -165,12 +198,11 @@ Risk uses the filled entry price after slippage and before fees. The bid/ask
 spread must be at most `max_bid_ask_spread` (2.00). A strike selection is excluded if its fraction
 of skipped full-day trades exceeds `max_invalid_fraction` (0.20). The entry
 mid is adjusted by `entry_slippage`, in option price points for the whole
-position. The filled premium determines maximum risk and the stop and target
-thresholds. Debit stops must exceed -100%, and credit targets must be below
-100%.
+position. Trigger comparisons use the filled entry price before fees.
 
 Stops and targets trigger at the first eligible minute after entry, using
-simultaneous mid quotes. A vertical spread midpoint outside zero to the
+simultaneous mid quotes. A stop takes priority if both trigger in the same
+minute. A vertical spread midpoint outside zero to the
 strike width is treated as missing, so it cannot trigger an exit. By default,
 `profit_target_limit=True` fills at the configured target price with zero
 slippage, even when the triggering midpoint is more favorable. Set
@@ -182,7 +214,9 @@ underlying observation, with zero exit slippage. The strike grid deducts
 `fees_per_leg` after determining the fill price for realized P/L and scoring.
 An entry with missing settlement data is skipped. An offline source can
 implement `StrikeMarketDataSource` to supply entry chains, closing spots, and
-selected-contract paths.
+selected-contract paths. For moneyness stops, `load_paths` must include
+`underlying_price` at the quote minute. Missing or nonpositive underlying
+prices cannot trigger these stops.
 
 ### Evaluate one strike configuration
 
@@ -205,8 +239,8 @@ score = evaluate_strike_selection_from_csv(
     StrikeGridConfiguration(
         first_leg=StrikeMethod("delta", 0.25),
         second_leg=StrikeMethod("offset", 5),
-        stop_loss=-100,
-        profit_target=50,
+        stop_loss=StrikeMethod("moneyness", 0.1),
+        profit_target=StrikeMethod("ror", 50),
     ),
     metric=return_over_add,
     fees_per_leg=0.80,
@@ -249,7 +283,7 @@ The entry result retains the prices used to select those openings. Its
 conditions YAML replays that filter on the corresponding `entry_input.csv`.
 With `show_progress=True`, the iteration bar displays the best strike
 objective, the current entry score when available, and the winning settings
-such as `delta(0.2)/offset(5) SL=-50% PT=25%`.
+such as `delta(0.2)/offset(5) SL=percent(-50%) PT=ror(25%)`.
 
 `preserve_history=True` requires an explicit `output_csv` and replaces the
 contents of `_optimizer_history` beside it. Each completed iteration saves

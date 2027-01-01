@@ -5,7 +5,11 @@ from collections import Counter
 import pytest
 import yaml
 
-from ifera.strategy_optimization._strike_config import StrikeMethod, load_strike_grid
+from ifera.strategy_optimization._strike_config import (
+    StrikeMethod,
+    load_strike_grid,
+    single_strike_grid,
+)
 
 
 def _config(tmp_path, **changes):
@@ -61,14 +65,113 @@ def test_packaged_grid_includes_requested_methods_ranges_and_exclusions(credit):
         35,
         40,
     )
-    assert (grid.stop_losses[0], grid.stop_losses[-2:]) == (
-        -500 if credit else -95,
-        (-5, None),
+    stops = [*range(-500, -200, 25), *range(-200, -100, 10), *range(-100, 0, 5)]
+    targets = [
+        *range(5, 100, 5),
+        *range(100, 200, 10),
+        *range(200, 500, 25),
+        *range(500, 1000, 50),
+        *range(1000, 1501, 100),
+    ]
+    assert grid.stop_losses == (
+        *(StrikeMethod("percent", x) for x in stops if credit or x > -100),
+        *(StrikeMethod("ror", x) for x in range(-95, 0, 5)),
+        *(StrikeMethod("moneyness", x / 100) for x in range(-20, 21)),
+        None,
     )
-    assert (grid.profit_targets[0], grid.profit_targets[-2:]) == (
-        5,
-        (95 if credit else 1500, None),
+    assert grid.profit_targets == (
+        *(StrikeMethod("percent", x) for x in targets if not credit or x < 100),
+        *(StrikeMethod("ror", x) for x in targets),
+        None,
     )
+
+
+@pytest.mark.parametrize("credit", [True, False])
+def test_exit_methods_concatenate_in_method_order_and_share_one_null(tmp_path, credit):
+    path = _config(
+        tmp_path,
+        stop_loss={
+            "ror": [-100, -50, None, -50],
+            "percent": [-100, -50],
+            "moneyness": [0.1, 0, -0.1, None],
+        },
+        profit_target={"ror": [150, 100, None], "percent": [100, None]},
+    )
+    grid = load_strike_grid(path, credit=credit, spread=True)
+    percent_stops = [-100, -50] if credit else [-50]
+    percent_targets = [] if credit else [100]
+    assert grid.stop_losses == (
+        *(StrikeMethod("percent", x) for x in percent_stops),
+        StrikeMethod("ror", -50),
+        StrikeMethod("moneyness", -0.1),
+        StrikeMethod("moneyness", 0),
+        StrikeMethod("moneyness", 0.1),
+        None,
+    )
+    assert grid.profit_targets == (
+        *(StrikeMethod("percent", x) for x in percent_targets),
+        StrikeMethod("ror", 100),
+        StrikeMethod("ror", 150),
+        None,
+    )
+
+
+def test_filtered_method_does_not_remove_other_exit_choices(tmp_path):
+    path = _config(
+        tmp_path,
+        stop_loss={"ror": [-150, -100], "moneyness": [0]},
+        profit_target={"percent": [100], "ror": [100]},
+    )
+    grid = load_strike_grid(path, credit=True, spread=True)
+    assert grid.stop_losses == (StrikeMethod("moneyness", 0),)
+    assert grid.profit_targets == (StrikeMethod("ror", 100),)
+
+
+@pytest.mark.parametrize(
+    "stop,target",
+    [
+        (-150, 50),
+        (None, None),
+        (StrikeMethod("percent", -150), StrikeMethod("percent", 50)),
+        (StrikeMethod("ror", -95), StrikeMethod("ror", 150)),
+        (StrikeMethod("moneyness", -0.1), 50),
+    ],
+)
+def test_single_strike_grid_preserves_named_and_legacy_exits(stop, target):
+    grid = single_strike_grid(
+        StrikeMethod("delta", 0.4),
+        StrikeMethod("offset", 5),
+        stop,
+        target,
+        credit=True,
+        spread=True,
+    )
+
+    assert grid.stop_losses == (stop,)
+    assert grid.profit_targets == (target,)
+
+
+@pytest.mark.parametrize(
+    "credit,stop,target,message",
+    [
+        (False, StrikeMethod("percent", -100), None, "no applicable values"),
+        (True, None, StrikeMethod("percent", 100), "no applicable values"),
+        (True, StrikeMethod("ror", -100), None, "no applicable values"),
+        (False, StrikeMethod("ror", 0), None, "must be negative"),
+        (True, None, StrikeMethod("ror", -5), "must be positive"),
+        (True, None, StrikeMethod("moneyness", 0), "unknown methods"),
+    ],
+)
+def test_single_strike_grid_validates_exit_methods(credit, stop, target, message):
+    with pytest.raises(ValueError, match=message):
+        single_strike_grid(
+            StrikeMethod("delta", 0.4),
+            StrikeMethod("offset", 5),
+            stop,
+            target,
+            credit=credit,
+            spread=True,
+        )
 
 
 def test_ranges_have_inclusive_decimal_endpoints_and_merge_duplicate_choices(tmp_path):
@@ -179,6 +282,12 @@ def test_single_leg_ignores_second_leg_and_filters_unreachable_debit_stops(tmp_p
         ({"stop_loss": [True]}, "finite number"),
         ({"stop_loss": [float("-inf")]}, "finite number"),
         ({"stop_loss": [1]}, "must be negative"),
+        ({"stop_loss": {"delta": [0.1]}}, "unknown methods"),
+        ({"stop_loss": {"moneyness": [float("nan")]}}, "finite number"),
+        ({"stop_loss": {"ror": [-100]}}, "no applicable values"),
+        ({"stop_loss": {"ror": [0]}}, "must be negative"),
+        ({"profit_target": {"moneyness": [0.1]}}, "unknown methods"),
+        ({"profit_target": {"ror": [0]}}, "must be positive"),
         ({"profit_target": [-1]}, "must be positive"),
         ({"profit_target": [100]}, "no applicable values"),
         ({"profit_target": [{"start": 5, "step": 2}]}, "require start, stop, and step"),

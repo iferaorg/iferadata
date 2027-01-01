@@ -39,6 +39,7 @@ _PATH_SCHEMA = pl.Schema(
         "strike": pl.Float64,
         "bid": pl.Float64,
         "ask": pl.Float64,
+        "underlying_price": pl.Float64,
     }
 )
 _CLOSE_SCHEMA = pl.Schema({"symbol": pl.String, "date": pl.Date, "close": pl.Float64})
@@ -91,7 +92,7 @@ WITH requests AS (
     JOIN minute_offsets n ON n.minute_offset < r.minutes
 )
 SELECT /*+ LEADING(r) USE_NL(g) INDEX(g TDO_GREEKS_ALL_1M_RAW_PK) */
-       r.trade_index, g.datetime, g.strike, g.bid, g.ask
+       r.trade_index, g.datetime, g.strike, g.bid, g.ask, g.underlying_price
 FROM requested_minutes r
 JOIN TDO_GREEKS_ALL_1M_RAW g ON g.symbol = r.option_symbol
                          AND g.datetime = r.stamp
@@ -148,7 +149,10 @@ class StrikeMarketDataSource(Protocol):
         ...
 
     def load_paths(self, contracts: pl.DataFrame) -> pl.DataFrame:
-        """Return trade_index, datetime, strike, bid and ask for selected contracts."""
+        """Return trade_index, datetime, strike, bid and ask for selected contracts.
+
+        Moneyness stops also require underlying_price at the same minute.
+        """
         ...
 
 

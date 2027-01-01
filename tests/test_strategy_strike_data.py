@@ -138,8 +138,8 @@ def test_paths_deduplicate_contracts_and_exclude_entry_and_expiration():
     contracts = pl.concat((contracts, contracts.head(1)))
     engine, cursor, _ = _engine([], [])
     cursor.rows[_strike_data._PATH_SQL] = [
-        (0, left.replace(minute=31, microsecond=0), 5000.0, 0.0, 0.05),
-        (0, left.replace(hour=15, minute=59, microsecond=0), 5000.0, None, None),
+        (0, left.replace(minute=31, microsecond=0), 5000.0, 0.0, 0.05, 4999.5),
+        (0, left.replace(hour=15, minute=59, microsecond=0), 5000.0, None, None, None),
     ]
     source = OracleStrikeMarketDataSource(engine)
 
@@ -147,6 +147,8 @@ def test_paths_deduplicate_contracts_and_exclude_entry_and_expiration():
 
     assert paths.schema == _strike_data._PATH_SCHEMA
     assert paths["bid"].to_list() == [0.0, None]
+    assert paths["underlying_price"].to_list() == [4999.5, None]
+    assert "g.underlying_price" in cursor.executions[0]["statement"]
     assert len(cursor.executions) == 1
     assert cursor.executions[0]["requests"] == [
         {
@@ -239,6 +241,7 @@ def test_live_oracle_fetches_0dte_chain_and_exact_session_close(monkeypatch):
         paths = source.load_paths(trades.with_columns(pl.lit(strike).alias("strike")))
 
     assert paths.height > 0
+    assert (paths["underlying_price"] > 0).any()
     assert paths["strike"].unique().to_list() == [strike]
     assert paths["datetime"].min() > opened
     assert paths["datetime"].max() < opened.replace(hour=16)

@@ -5,7 +5,7 @@ from ifera.masked_series import masked_artr
 from ifera.file_utils import make_path
 from ifera.file_manager import FileManager
 from ifera.enums import Source
-from ifera import settings
+from ifera.settings import settings
 import yaml
 import datetime as dt
 
@@ -69,7 +69,7 @@ def test_multiplier_backadjust(monkeypatch, tmp_path, base_instrument_config):
     dummy[1, :, 3] = offsets
 
     def dummy_load(self):
-        self._data = dummy
+        self._data = dummy.to(device=self.device, dtype=self.dtype)
 
     monkeypatch.setattr(InstrumentData, "_load_data", dummy_load)
     monkeypatch.setattr(FileManager, "refresh_file", lambda self, url: None)
@@ -104,7 +104,7 @@ def test_multiplier_backadjust_unquoted_start_date(
     dummy[0, 0, 3] = 0
 
     def dummy_load(self):
-        self._data = dummy
+        self._data = dummy.to(device=self.device, dtype=self.dtype)
 
     monkeypatch.setattr(InstrumentData, "_load_data", dummy_load)
 

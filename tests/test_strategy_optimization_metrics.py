@@ -8,6 +8,8 @@ import torch
 from ifera.strategy_optimization.metrics import (
     annualized_return,
     return_over_add,
+    return_over_add_with_limit,
+    sharpe,
     sortino,
 )
 
@@ -32,6 +34,23 @@ def test_annualized_return_includes_nontrading_days():
     )
 
 
+@pytest.mark.parametrize(
+    "metric",
+    [
+        annualized_return,
+        sortino,
+        sharpe,
+        return_over_add,
+        return_over_add_with_limit(10.0, 1.0),
+    ],
+)
+def test_float32_metrics_retain_small_net_losses_after_offsetting_trades(metric):
+    returns = torch.tensor([[100.0, -1e-6, -100.0]], dtype=torch.float32)
+    # A negative numerator bypasses every risk denominator.
+    expected = returns.new_tensor([1.0 - 1e-6 * 252 / 3])
+    torch.testing.assert_close(metric(returns), expected)
+
+
 def test_sortino_uses_all_market_days_for_downside_rms():
     returns = torch.tensor([[2.0, -1.0, 0.0, 0.0]], dtype=torch.float64)
     # Annual numerator is 1%, annual downside RMS is sqrt(1/4)*sqrt(4)=1%.
@@ -50,6 +69,21 @@ def test_add_uses_fractional_compounding_and_percent_denominator():
     add_percent = math.sqrt((10.0**2 + 1.0**2) / 3.0)
     result = return_over_add(returns, annualization_periods=3)
     assert result.item() == pytest.approx(20.0 / add_percent + 1.0)
+
+
+def test_add_counts_idle_days_relative_to_initial_equity():
+    returns = torch.tensor(
+        [[0.0, -10.0, 25.0], [-10.0, 0.0, 25.0]], dtype=torch.float64
+    )
+    # Both paths recover, but only the second spends its idle day 10% below the peak.
+    drawdowns = returns.new_tensor([10.0 * math.sqrt(1 / 3), 10.0 * math.sqrt(2 / 3)])
+    expected = 1.0 + 15.0 / drawdowns
+    limited = return_over_add_with_limit(2.0, 1.0, annualization_periods=3)
+
+    torch.testing.assert_close(
+        return_over_add(returns, annualization_periods=3), expected
+    )
+    torch.testing.assert_close(limited(returns), expected)
 
 
 def test_add_treats_total_loss_as_absorbing_bankruptcy():

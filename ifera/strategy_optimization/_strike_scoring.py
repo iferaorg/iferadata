@@ -4,13 +4,17 @@ from __future__ import annotations
 
 from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 
+import numpy as np
+from numpy.typing import NDArray
 import torch
 from torch import Tensor
 
 from ifera.algorithms.evolutionary_dnf import _cpu_available_memory, _is_memory_error
+
+from ._strike_config import ExitThreshold, StrikeMethod
 
 EXPIRED = 0
 STOP_LOSS = 1
@@ -25,7 +29,8 @@ class StrikePaths:
     A missing mark is NaN and cannot trigger an exit. Entry prices include
     entry slippage and risk is the maximum loss at expiration. The day index
     locates each accepted trade in the full market calendar. Fees are dollars
-    for all legs on one side of the trade.
+    for all legs on one side of the trade. Optional moneyness is the most
+    in-the-money leg's signed percentage, aligned with the minute marks.
     """
 
     minute_marks: Tensor
@@ -36,6 +41,7 @@ class StrikePaths:
     market_days: int
     credit: bool
     fees_per_side: float = 0.0
+    moneyness: Tensor | None = None
 
 
 @dataclass(frozen=True)
@@ -52,10 +58,10 @@ class _ExitBatch:
 
 @dataclass(frozen=True)
 class ExitGridWinner(_ExitBatch):
-    """All top exit indices and one-dimensional outcomes for the first tie."""
+    """Retained top exit indices and one-dimensional outcomes for the first tie."""
 
-    stop_loss: float | None
-    profit_target: float | None
+    stop_loss: ExitThreshold
+    profit_target: ExitThreshold
     objective_value: float
     evaluated: int
     tied_indices: Tensor
@@ -86,24 +92,44 @@ class _ExitLeaders:
 class _FirstHits:
     """Preread threshold outcomes or search them lazily if too large to cache."""
 
-    levels: Tensor
-    entry: Tensor
+    paths: StrikePaths
     mark_sign: int
-    minute_count: int
-    table: Tensor | None = None
+    entry_factors: Tensor
+    risk_factors: Tensor | None
+    moneyness_levels: Tensor
     history: Tensor | None = None
+    moneyness_history: Tensor | None = None
+    table: Tensor | None = None
+
+    def prices(self, indices: Tensor) -> Tensor:
+        """Compute the same per-trade prices for both triggers and limit fills."""
+        prices = self.paths.entry_price[:, None] * self.entry_factors[indices]
+        if self.risk_factors is not None:
+            prices.add_(self.paths.risk[:, None] * self.risk_factors[indices])
+        return prices
 
     def find(self, indices: Tensor) -> Tensor:
         """Return one first-hit column per trade for each requested level."""
         if self.table is not None:
             return self.table[indices]
-        if self.history is None:
-            return indices.new_full(
-                (indices.numel(), self.entry.numel()), self.minute_count
+        hits = None
+        if self.history is not None:
+            hits = torch.searchsorted(
+                self.history, self.prices(indices).mul_(self.mark_sign), out_int32=True
             )
-        return _find_hits(
-            self.history, self.entry, self.levels[indices], self.mark_sign
-        )
+        if self.moneyness_history is not None:
+            levels = self.moneyness_levels[indices].expand(
+                len(self.paths.entry_price), -1
+            )
+            itm_hits = torch.searchsorted(
+                self.moneyness_history, levels.contiguous(), out_int32=True
+            )
+            # Each level is active in only one history. The other returns the end index.
+            hits = itm_hits if hits is None else hits.minimum(itm_hits)
+        if hits is None:
+            trades, minutes = self.paths.minute_marks.shape
+            return indices.new_full((indices.numel(), trades), minutes)
+        return hits.transpose(0, 1)
 
 
 def _available_memory(device: torch.device) -> int:
@@ -118,19 +144,29 @@ def _available_memory(device: torch.device) -> int:
     return _cpu_available_memory()
 
 
-def _find_hits(
-    history: Tensor, entry: Tensor, levels: Tensor, mark_sign: int
-) -> Tensor:
-    """Locate the first inclusive crossing of each signed mark target."""
-    targets = (entry[:, None] * levels * mark_sign).masked_fill_(
-        levels.isinf(), torch.inf
-    )
-    return torch.searchsorted(history, targets, out_int32=True).transpose(0, 1)
+def _exit_factors(
+    level: ExitThreshold, side: int, *, stop: bool
+) -> tuple[float, float, float]:
+    """Encode entry and risk multipliers plus an independent moneyness level."""
+    # Inactive thresholds must sort beyond all observed values after orienting prices.
+    disabled = (-side if stop else side) * math.inf
+    if level is None:
+        return disabled, 0.0, math.inf
+    if isinstance(level, StrikeMethod):
+        if level.method == "moneyness" and stop:
+            return disabled, 0.0, level.value
+        if level.method == "ror" and side == -1:
+            return 1.0, -level.value / 100.0, math.inf
+        if level.method not in ("percent", "ror"):
+            raise ValueError(f"Unsupported exit method: {level.method}")
+        # Debit risk equals the premium. Use identical arithmetic to preserve exact ties.
+        level = level.value
+    return 1.0 + side * level / 100.0, 0.0, math.inf
 
 
 def _first_hits(
     paths: StrikePaths,
-    levels: tuple[float | None, ...],
+    levels: tuple[ExitThreshold, ...],
     *,
     stop: bool,
     cache_bytes: int,
@@ -140,21 +176,47 @@ def _first_hits(
     count = marks.shape[1]
     side = -1 if paths.credit else 1
     mark_sign = -side if stop else side
-    factors = paths.entry_price.new_tensor(
-        [torch.inf if level is None else 1.0 + side * level / 100.0 for level in levels]
+    factors = [_exit_factors(level, side, stop=stop) for level in levels]
+    entry, risk, moneyness = paths.entry_price.new_tensor(factors).unbind(1)
+    history = None
+    moneyness_history = None
+    if count and any(math.isfinite(price) for price, _, _ in factors):
+        # Allow for roundoff at inclusive thresholds using both mark and entry scales.
+        # Adjust only the search history, leaving market and limit fill prices intact.
+        tolerance = 2 * torch.finfo(marks.dtype).eps
+        oriented = marks * (mark_sign + tolerance)
+        oriented.add_(paths.entry_price[:, None], alpha=tolerance)
+        oriented.masked_fill_(~oriented.isfinite(), -torch.inf)
+        history = oriented.cummax(dim=1).values
+    if count and any(math.isfinite(itm) for _, _, itm in factors):
+        if paths.moneyness is None or paths.moneyness.shape != marks.shape:
+            raise ValueError(
+                "Moneyness stops require moneyness aligned with minute marks"
+            )
+        valid = marks.isfinite() & paths.moneyness.isfinite()
+        moneyness_history = (
+            paths.moneyness.masked_fill(~valid, -torch.inf).cummax(dim=1).values
+        )
+        # Spot minus strike can lose precision at an exact decimal boundary.
+        moneyness = moneyness - 100 * torch.finfo(marks.dtype).eps
+    hits = _FirstHits(
+        paths,
+        mark_sign,
+        entry,
+        risk if any(weight for _, weight, _ in factors) else None,
+        moneyness,
+        history,
+        moneyness_history,
     )
-    if count == 0 or all(level is None for level in levels):
-        return _FirstHits(factors, paths.entry_price, mark_sign, count)
-
-    oriented = marks * mark_sign
-    oriented.masked_fill_(~oriented.isfinite(), -torch.inf)
-    history = oriented.cummax(dim=1).values
-    # Allow for target, index, and contiguous-table storage during construction.
-    per_cell = paths.entry_price.element_size() + 8
+    if history is None and moneyness_history is None:
+        return hits
+    # Allow for per-trade thresholds, search indices and a contiguous table.
+    per_cell = 2 * paths.entry_price.element_size() + 8
     if len(levels) * len(marks) * per_cell <= cache_bytes:
-        table = _find_hits(history, paths.entry_price, factors, mark_sign).contiguous()
-        return _FirstHits(factors, paths.entry_price, mark_sign, count, table=table)
-    return _FirstHits(factors, paths.entry_price, mark_sign, count, history=history)
+        indices = torch.arange(len(levels), device=marks.device)
+        table = hits.find(indices).contiguous()
+        return replace(hits, history=None, moneyness_history=None, table=table)
+    return hits
 
 
 def _exit_batch(
@@ -166,7 +228,7 @@ def _exit_batch(
     target_slippage: float | None,
 ) -> _ExitBatch:
     """Execute the earliest trigger, using limit fills when target slippage is None."""
-    target_count = targets.levels.numel()
+    target_count = targets.entry_factors.numel()
     target_indices = indices % target_count
     stop_hits = stops.find(indices // target_count)
     target_hits = targets.find(target_indices)
@@ -188,7 +250,7 @@ def _exit_batch(
     side = -1 if paths.credit else 1
     slippage = is_stop.to(dtype=last_mark.dtype) * stop_slippage
     if target_slippage is None:
-        limit_price = paths.entry_price * targets.levels[target_indices, None]
+        limit_price = targets.prices(target_indices).transpose(0, 1)
         last_mark = torch.where(is_target, limit_price, last_mark)
     else:
         slippage = slippage + is_target.to(dtype=last_mark.dtype) * target_slippage
@@ -269,11 +331,59 @@ def _win_count_bounds(
     return lower, upper
 
 
+def _keep_exit_levels(
+    levels: tuple[ExitThreshold, ...],
+    varying: NDArray[np.int64],
+    fixed: NDArray[np.int64],
+    fixed_count: int,
+) -> NDArray[np.bool_]:
+    """For each fixed opposite exit, prefer None or keep each method's endpoints."""
+    methods: dict[str, int] = {}
+    method_ids = np.empty(len(levels), dtype=np.intp)
+    values = np.empty(len(levels), dtype=np.float64)
+    for index, level in enumerate(levels):
+        if isinstance(level, StrikeMethod):
+            name, value = level.method, level.value
+        else:
+            name, value = "percent", level
+        method_ids[index] = methods.setdefault(name, len(methods))
+        values[index] = np.nan if value is None else value
+
+    # Reduce only the tied entries, without allocating a full stop-by-target grid.
+    groups = fixed * len(methods) + method_ids[varying]
+    tied_values = values[varying]
+    lowest = np.full(fixed_count * len(methods), np.inf)
+    highest = np.full_like(lowest, -np.inf)
+    # fmin and fmax ignore the NaN used for a disabled exit.
+    np.fmin.at(lowest, groups, tied_values)
+    np.fmax.at(highest, groups, tied_values)
+    endpoints = (tied_values == lowest[groups]) | (tied_values == highest[groups])
+    disabled = np.isnan(tied_values)
+    has_disabled = np.zeros(fixed_count, dtype=np.bool_)
+    has_disabled[fixed[disabled]] = True
+    return np.where(has_disabled[fixed], disabled, endpoints)
+
+
+def _filter_exit_ties(
+    indices: Tensor,
+    stop_losses: tuple[ExitThreshold, ...],
+    profit_targets: tuple[ExitThreshold, ...],
+) -> Tensor:
+    """Apply both rules to the original CPU tie indices for one strike pair."""
+    if indices.numel() <= 1:
+        return indices
+    tied = indices.numpy()
+    stops, targets = np.divmod(tied, len(profit_targets))
+    keep = _keep_exit_levels(stop_losses, stops, targets, len(profit_targets))
+    keep &= _keep_exit_levels(profit_targets, targets, stops, len(stop_losses))
+    return torch.from_numpy(tied[keep])
+
+
 @torch.no_grad()
 def score_exit_grid(
     paths: StrikePaths,
-    stop_losses: tuple[float | None, ...],
-    profit_targets: tuple[float | None, ...],
+    stop_losses: tuple[ExitThreshold, ...],
+    profit_targets: tuple[ExitThreshold, ...],
     metric: Callable[[Tensor], Tensor],
     *,
     stop_loss_slippage: float = 0.0,
@@ -283,15 +393,20 @@ def score_exit_grid(
     memory_fraction: float = 0.5,
     min_win_rate: float | None = None,
     max_win_rate: float | None = None,
+    filter_ties: bool = False,
 ) -> ExitGridWinner | None:
     """Score exit pairs in stable stop-major order with bounded workspace.
 
-    Keep every highest-scoring index and the first one's accounting. The market
+    With filter_ties, keep disabled exits or the extremes of each tied method.
+    Accounting always describes the first retained index in grid order. The market
     calendar includes zero returns for days with no accepted trade. Custom
     metrics must score each row independently and return finite floating scores.
     Win-rate bounds are inclusive and use only filled trades. Return None
     when no path qualifies.
-    Limit targets fill at the trigger price without slippage.
+    Numeric and ``percent`` exits use filled entry premium, while ``ror`` uses
+    entry risk before fees. A ``moneyness`` stop requires a valid mark and
+    moneyness at or above its level. Limit targets fill at the trigger price
+    without slippage.
     """
     if not stop_losses or not profit_targets:
         raise ValueError("Stop-loss and profit-target grids must be nonempty")
@@ -362,6 +477,8 @@ def score_exit_grid(
     tied_indices = (
         leaders.batches[0] if len(leaders.batches) == 1 else torch.cat(leaders.batches)
     )
+    if filter_ties:
+        tied_indices = _filter_exit_ties(tied_indices, stop_losses, profit_targets)
     stop_index, target_index = divmod(int(tied_indices[0]), len(profit_targets))
     best_index = tied_indices[:1].to(device)
     winner = _exit_batch(

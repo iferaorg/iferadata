@@ -149,8 +149,8 @@ def prepare_run(tmp_path, monkeypatch):
         ).write_csv(source)
         grid = {
             "first_leg": {financing: first},
-            "stop_loss": list(stops),
-            "profit_target": list(targets),
+            "stop_loss": stops if isinstance(stops, dict) else list(stops),
+            "profit_target": targets if isinstance(targets, dict) else list(targets),
         }
         if second is not None:
             grid["second_leg"] = {financing: second}

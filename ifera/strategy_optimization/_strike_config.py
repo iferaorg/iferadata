@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 import math
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeAlias
 
 import yaml
 
@@ -14,6 +14,10 @@ from ._features import _mapping
 
 _FIRST_METHODS = ("delta", "percent", "std30")
 _SECOND_METHODS = ("delta", "percent", "offset", "std30")
+_EXIT_METHODS = {
+    "stop_loss": ("percent", "ror", "moneyness"),
+    "profit_target": ("percent", "ror"),
+}
 _GRID_FIELDS = {"first_leg", "second_leg", "stop_loss", "profit_target"}
 _RANGE_FIELDS = {"start", "stop", "step"}
 _FINANCING = {"credit", "debit"}
@@ -21,10 +25,14 @@ _FINANCING = {"credit", "debit"}
 
 @dataclass(frozen=True)
 class StrikeMethod:
-    """One strike-selection method and its configured target value."""
+    """One strike or exit selection method and its configured value."""
 
     method: str
     value: float
+
+
+# A bare number retains the original percent-of-entry-price convention.
+ExitThreshold: TypeAlias = StrikeMethod | float | None
 
 
 @dataclass(frozen=True)
@@ -33,8 +41,8 @@ class StrikeGrid:
 
     first: tuple[StrikeMethod, ...]
     second: tuple[StrikeMethod | None, ...]
-    stop_losses: tuple[float | None, ...]
-    profit_targets: tuple[float | None, ...]
+    stop_losses: tuple[ExitThreshold, ...]
+    profit_targets: tuple[ExitThreshold, ...]
     credit: bool
 
     def second_for(self, first: StrikeMethod) -> tuple[StrikeMethod | None, ...]:
@@ -131,25 +139,48 @@ def _strike_methods(
     return tuple(expanded)
 
 
-def _exit_thresholds(
-    config: object, name: str, *, credit: bool
-) -> tuple[float | None, ...]:
-    """Drop stop or profit thresholds outside the supported premium range."""
-    values, has_none = _expand_values(config, name, allow_none=True)
-    thresholds: tuple[float | None, ...]
+def _applicable_exit_values(
+    values: tuple[float, ...], name: str, method: str, *, credit: bool
+) -> tuple[float, ...]:
+    """Validate signs and exclude unreachable thresholds for this method."""
+    if method == "moneyness":
+        return values
     if name == "stop_loss":
         if any(value >= 0 for value in values):
-            raise ValueError("stop_loss values must be negative")
-        thresholds = tuple(value for value in values if credit or value > -100)
+            raise ValueError(f"stop_loss.{method} values must be negative")
+        if method == "ror" or not credit:
+            return tuple(value for value in values if value > -100)
     else:
         if any(value <= 0 for value in values):
-            raise ValueError("profit_target values must be positive")
-        thresholds = tuple(value for value in values if not credit or value < 100)
+            raise ValueError(f"profit_target.{method} values must be positive")
+        if method == "percent" and credit:
+            return tuple(value for value in values if value < 100)
+    return values
+
+
+def _exit_thresholds(
+    config: object, name: str, *, credit: bool
+) -> tuple[ExitThreshold, ...]:
+    """Concatenate methods within an exit dimension, sharing one disabled choice."""
+    legacy = isinstance(config, list)
+    methods = {"percent": config} if legacy else _mapping(config, name)
+    if extras := methods.keys() - set(_EXIT_METHODS[name]):
+        raise ValueError(f"{name} contains unknown methods {sorted(extras)}")
+    thresholds: list[ExitThreshold] = []
+    has_none = False
+    for method in _EXIT_METHODS[name]:
+        if method not in methods:
+            continue
+        label = name if legacy else f"{name}.{method}"
+        values, disabled = _expand_values(methods[method], label, allow_none=True)
+        has_none |= disabled
+        for value in _applicable_exit_values(values, name, method, credit=credit):
+            thresholds.append(value if legacy else StrikeMethod(method, value))
     if has_none:
-        thresholds += (None,)
+        thresholds.append(None)
     if not thresholds:
         raise ValueError(f"{name} has no applicable values for the strategy")
-    return thresholds
+    return tuple(thresholds)
 
 
 def load_strike_grid(
@@ -157,8 +188,9 @@ def load_strike_grid(
 ) -> StrikeGrid:
     """Load the selected grid and validate that it contains a usable combination.
 
-    Each dimension accepts scalar numbers and inclusive ``{start, stop, step}``
-    ranges. Percentages are percentage points, and only exit thresholds accept
+    Each method accepts scalar numbers and inclusive ``{start, stop, step}``
+    ranges. A bare exit list uses percent of the entry price for compatibility.
+    Percentages are percentage points, and only exit thresholds accept
     YAML null as an explicit disabled choice. Single-leg strategies use a single
     null second leg; their configuration may omit the second-leg dimension.
     """
@@ -187,11 +219,20 @@ def load_strike_grid(
     return grid
 
 
+def _single_exit_config(
+    threshold: ExitThreshold,
+) -> dict[str, list[float]] | list[float | None]:
+    """Represent a selected exit in the same form as its YAML grid entry."""
+    if isinstance(threshold, StrikeMethod):
+        return {threshold.method: [threshold.value]}
+    return [threshold]
+
+
 def single_strike_grid(
     first: StrikeMethod,
     second: StrikeMethod | None,
-    stop_loss: float | None,
-    profit_target: float | None,
+    stop_loss: ExitThreshold,
+    profit_target: ExitThreshold,
     *,
     credit: bool,
     spread: bool,
@@ -211,7 +252,9 @@ def single_strike_grid(
                 {group: {second.method: [second.value]}}, "second_leg", credit=credit
             )
         ),
-        _exit_thresholds([stop_loss], "stop_loss", credit=credit),
-        _exit_thresholds([profit_target], "profit_target", credit=credit),
+        _exit_thresholds(_single_exit_config(stop_loss), "stop_loss", credit=credit),
+        _exit_thresholds(
+            _single_exit_config(profit_target), "profit_target", credit=credit
+        ),
         credit,
     )

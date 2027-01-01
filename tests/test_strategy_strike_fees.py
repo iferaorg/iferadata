@@ -146,8 +146,9 @@ def test_win_rate_uses_profit_after_fees(prepare_run, tmp_path):
         **options,
     )
 
-    assert gross.profit_target == 12.5
-    assert gross.evaluated == len(gross.winning_configurations) == 2
+    assert gross.profit_target is None
+    assert gross.evaluated == 2
+    assert len(gross.winning_configurations) == 1
     assert net.profit_target is None
     assert net.evaluated == len(net.winning_configurations) == 1
     assert net.trades["P/L"].to_list() == [12.5]

@@ -16,8 +16,8 @@ from numbers import Real
 import torch
 from torch import Tensor
 
-from ifera.allocation._capital_allocation_drawdown import negative_rms_drawdown_base
-    
+from ifera.allocation._capital_allocation_drawdown import negative_rms_drawdown
+
 _MIN_OBJECTIVE = 1e-6
 
 
@@ -62,14 +62,22 @@ def _positive(value: Tensor) -> Tensor:
     ).clamp_min(_MIN_OBJECTIVE)
 
 
+def _annualized_numerator(returns: Tensor, annualization_periods: int) -> Tensor:
+    """Keep small net gains and losses when float32 trades nearly cancel."""
+    dtype = returns.dtype
+    if dtype == torch.float32 and returns.device.type in ("cpu", "cuda"):
+        dtype = torch.float64
+    return (returns.mean(dim=1, dtype=dtype) * annualization_periods).to(returns.dtype)
+
+
 def _annualized_return(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute annualized return without repeating the public input validation."""
-    return _positive(returns.mean(dim=1) * annualization_periods)
+    return _positive(_annualized_numerator(returns, annualization_periods))
 
 
 def _sortino(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute Sortino using only graph-compatible tensor arithmetic."""
-    numerator = returns.mean(dim=1) * annualization_periods
+    numerator = _annualized_numerator(returns, annualization_periods)
     denominator = returns.clamp_max(0.0).square().mean(dim=1).sqrt() * math.sqrt(
         annualization_periods
     )
@@ -81,9 +89,10 @@ def _sortino(returns: Tensor, annualization_periods: int) -> Tensor:
         )
     )
 
+
 def _sharpe(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute Sharpe using only graph-compatible tensor arithmetic."""
-    numerator = returns.mean(dim=1) * annualization_periods
+    numerator = _annualized_numerator(returns, annualization_periods)
     denominator = returns.std(dim=1) * math.sqrt(annualization_periods)
     return _positive(
         torch.where(
@@ -93,16 +102,14 @@ def _sharpe(returns: Tensor, annualization_periods: int) -> Tensor:
         )
     )
 
+
 def _return_over_add(returns: Tensor, annualization_periods: int) -> Tensor:
-    """Compute ADD on new log-return storage, leaving the caller's input intact."""
-    numerator = returns.mean(dim=1) * annualization_periods
-    denominator = negative_rms_drawdown_base(returns, dim=1).abs() * 100.0
-    return _positive(
-        torch.where(
-            numerator < 0.0,
-            numerator,
-            numerator / denominator.clamp_min(_MIN_OBJECTIVE),
-        )
+    """Use only the numerical floor for the plain ADD ratio."""
+    return _return_over_add_with_limit(
+        returns,
+        annualization_periods,
+        add_limit=_MIN_OBJECTIVE,
+        penalty_multiplier=1.0,
     )
 
 
@@ -114,8 +121,10 @@ def _return_over_add_with_limit(
     penalty_multiplier: float,
 ) -> Tensor:
     """Apply the configured ADD floor and jump using the shared drawdown routine."""
-    numerator = returns.mean(dim=1) * annualization_periods
-    denominator = negative_rms_drawdown_base(returns, dim=1).abs() * 100.0
+    numerator = _annualized_numerator(returns, annualization_periods)
+    # The shared routine consumes its input in place. Clip only the equity path.
+    log_returns = (returns / 100.0).clamp_min_(-1.0).log1p_()
+    denominator = negative_rms_drawdown(log_returns, dim=1).abs() * 100.0
     if penalty_multiplier != 1.0:
         denominator = torch.where(
             denominator > add_limit, denominator * penalty_multiplier, denominator
@@ -235,6 +244,7 @@ def sortino(returns: Tensor, *, annualization_periods: int = 252) -> Tensor:
     """
     return _compute_metric(returns, annualization_periods, _sortino, _compiled_sortino)
 
+
 def sharpe(returns: Tensor, *, annualization_periods: int = 252) -> Tensor:
     """Return annualized Sharpe plus one, using zero as the risk-free rate."""
     return _compute_metric(returns, annualization_periods, _sharpe, _compiled_sharpe)
@@ -353,12 +363,12 @@ def with_scarcity_penalty(
             returns.count_nonzero(dim=1).to(dtype=torch.float64) / returns.shape[1]
         )
         progress = ((frequency - lower) / (upper - lower)).clamp(0.0, 1.0)
-        factor = progress.sqrt()
+        factor = (_MIN_OBJECTIVE + (1.0 - _MIN_OBJECTIVE) * progress).sqrt()
         scaled = values * factor.to(dtype=values.dtype)
         return torch.where(
             frequency < lower,
             torch.full_like(values, _MIN_OBJECTIVE),
             torch.where(frequency >= upper, values, scaled),
-        ).clamp(_MIN_OBJECTIVE)
+        )
 
     return penalized

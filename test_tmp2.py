@@ -61,12 +61,18 @@ torch._dynamo.config.capture_scalar_outputs = True
 # print(result.conditions)
 # print(result.statistics)
 
-metric = return_over_add_with_limit(10.0 / 0.8, 1.0)
+# metric = return_over_add_with_limit(1.0, 1.0)
+metric = return_over_add_with_limit(10.0, 1.0)
 _cuda_metric = torch.compile(metric, dynamic=True)
 
+_cuda_metric = annualized_return
+
+portfolio = "pf_004_exp"
+strategy_file = "ORB60_high_W40_ST-12 v01.csv"
+
 result = optimize_strike_selection_from_csv(
-    "pf_006",
-    "Downshift.csv",
+    portfolio,
+    strategy_file,
     config_file = "data/results/portfolios/pf_006/strike_grid_test.yaml",
     metric = _cuda_metric,
     max_risk = 5000.0,
@@ -78,6 +84,7 @@ result = optimize_strike_selection_from_csv(
     output_csv = "data/results/portfolios/pf_006/optimized.csv",
     fees_per_leg = 0.8,
     ignore_fees_for_output = True,
+    start_date = date(2025, 1, 1)
 )
 
 print(result)
@@ -85,8 +92,8 @@ print("\n".join([f"{c}" for c in result.winning_configurations]))
 
 print("Baseline score:")
 score = evaluate_strike_selection_from_csv(
-    "pf_006",
-    "Downshift.csv",
+    portfolio,
+    strategy_file,
     StrikeGridConfiguration(first_leg=StrikeMethod("delta", 0.39), second_leg=StrikeMethod("offset", 10), stop_loss=None, profit_target=None),
     metric = _cuda_metric,
     max_risk = 5000.0,
@@ -96,6 +103,7 @@ score = evaluate_strike_selection_from_csv(
     stop_loss_slippage = 0.05,
     max_win_rate = 0.95,
     fees_per_leg = 0.8,
+    start_date = date(2025, 1, 1)
 )
 
 
