@@ -12,8 +12,7 @@ torch.compiler.set_stance("default")
 
 from ifera.strategy_optimization import (
     optimize_strategy_from_csv,
-    return_over_add,
-    return_over_add_with_limit,
+    return_over_add_diff_with_limit,
     annualized_return,
     sortino,
     sharpe,
@@ -61,14 +60,13 @@ torch._dynamo.config.capture_scalar_outputs = True
 # print(result.conditions)
 # print(result.statistics)
 
-# metric = return_over_add_with_limit(1.0, 1.0)
-metric = return_over_add_with_limit(10.0, 1.0)
+metric = return_over_add_diff_with_limit(15.0 / 0.8)
 _cuda_metric = torch.compile(metric, dynamic=True)
 
-_cuda_metric = annualized_return
+# _cuda_metric = annualized_return
 
 portfolio = "pf_004_exp"
-strategy_file = "ORB60_high_W40_ST-12 v01.csv"
+strategy_file = "ORB60_high_W40_ST-12 v01"
 
 result = optimize_strike_selection_from_csv(
     portfolio,
@@ -81,10 +79,9 @@ result = optimize_strike_selection_from_csv(
     entry_slippage = 0.05,
     stop_loss_slippage = 0.05,
     max_win_rate = 0.95,
-    output_csv = "data/results/portfolios/pf_006/optimized.csv",
+    output_csv = f"data/results/portfolios/{portfolio}_opt/{strategy_file}.csv",
     fees_per_leg = 0.8,
     ignore_fees_for_output = True,
-    start_date = date(2025, 1, 1)
 )
 
 print(result)

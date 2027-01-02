@@ -6,7 +6,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
+from datetime import date
 from functools import partial
 from typing import TYPE_CHECKING
 import torch
@@ -43,6 +44,7 @@ from ._capital_allocation_blocks import (
 from ._blocked_support_fast_paths import (
     try_blocked_fast_path as _try_blocked_fast_path,
 )
+from ._bootstrap import make_bootstrap_sampler
 from ._capital_allocation_diagnostics import (
     CapitalAllocationDiagnostics,
     finalize_allocation_diagnostics as _finalize_allocation_diagnostics,
@@ -129,6 +131,9 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
     CMGR_limit: float | None = None,  # pylint: disable=invalid-name
     calendar_days: int | None = None,
     position_model: PositionModel | None = None,
+    bootstrap_method: str = "iid",
+    bootstrap_block_size: int | None = None,
+    bootstrap_dates: Sequence[date] | None = None,
 ) -> torch.Tensor:
     """Return the best long-only allocation under overlap capital constraints.
 
@@ -146,10 +151,9 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
     portfolio equity curve. Initial wealth is included when finding each day's
     running peak. Unallocated capital is treated as cash with zero return. When
     bootstrapping is enabled, ADD is the requested lower percentile across
-    fixed-length resampled paths. Each sampled day selects a whole time row
-    with replacement, preserving contemporaneous strategy returns, and the
-    same paths are used for every candidate. Growth always uses the original
-    series.
+    fixed-length resampled paths. Draw whole days or blocks with replacement
+    and share the resulting time rows across all strategies and candidates.
+    Peaks carry across block boundaries. Growth always uses the original series.
 
     ``ADD_limit`` rejects candidates below an inclusive ADD floor. It uses
     historical ADD when bootstrapping is off and the selected percentile ADD
@@ -273,6 +277,13 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             ``[-1, 1]`` for strategies with nonzero allocations.
         bootstrap_seed: Optional nonnegative int64 seed. Reusing it regenerates
             the same bootstrap row indices without retaining the index tensor.
+        bootstrap_method: Independent sessions ("iid"), Monday-anchored calendar
+            weeks ("calendar_week"), or random-length session blocks ("stationary").
+        bootstrap_block_size: Positive integer. Defaults to one week for
+            calendar_week or five sessions on average for stationary. IID
+            accepts only None or 1. Blocks wrap within the supplied history.
+        bootstrap_dates: Strictly increasing session dates, one per row.
+            Required for calendar_week. CSV wrappers supply these automatically.
         approximate_add_search: Whether an otherwise grid-bound ADD constraint
             may use the approximate full-Kelly fixed-ray bisection. Defaults to
             ``False``.
@@ -311,6 +322,13 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             be safely indexed or evaluated within the search memory budget.
     """
     _validate_returns(returns)
+    sampler = make_bootstrap_sampler(
+        bootstrap_method,
+        bootstrap_block_size,
+        bootstrap_dates,
+        returns.shape[0],
+        _sample_bootstrap_indices,
+    )
     minimize_add, minimum_log_growth = _resolve_objective(
         objective, CMGR_limit, calendar_days
     )
@@ -426,6 +444,7 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             bootstrap_seed,
             transposed_returns,
             len(maximal_cliques),
+            sampler,
         )
 
     blocked_fast_outcome = None
@@ -451,7 +470,7 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             allocation_tolerance_value,
             grid_increment,
             diagnostics,
-            _sample_bootstrap_indices,
+            sampler,
             _resolve_grid_steps,
             _bootstrap_average_drawdown,
         )
@@ -483,7 +502,7 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             allocation_tolerance_value,
             diagnostics,
             len(maximal_cliques),
-            _sample_bootstrap_indices,
+            sampler,
             _bootstrap_average_drawdown,
         )
         if add_fast_outcome.allocation is not None:
@@ -654,7 +673,7 @@ def find_optimal_capital_allocation(  # pylint: disable=too-many-branches,too-ma
             batch_size, 2048, max(1, (128 * 1024 * 1024) // candidate_bytes)
         )
     if add_fast_outcome is None and not blocked_bootstrap_prepared and bootstrap_needed:
-        bootstrap_indices = _sample_bootstrap_indices(
+        bootstrap_indices = sampler(
             returns.shape[0],
             bootstrap_runs_value,
             bootstrap_length_value,

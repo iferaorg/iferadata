@@ -17,6 +17,7 @@ from ._add_constrained_kelly import (
     try_add_constrained_kelly,
 )
 from ._add_branch_and_bound import AddBranchAndBoundOutcome
+from ._bootstrap import BootstrapSampler
 from ._capital_allocation_diagnostics import (
     CapitalAllocationDiagnostics,
     finalize_allocation_diagnostics,
@@ -28,7 +29,6 @@ from ._capital_allocation_memory import validate_bootstrap_diagnostic_memory
 from ._strategy_selection import StrategySelectionConstraints
 
 BootstrapCalculator = Callable[[torch.Tensor, torch.Tensor, float], torch.Tensor]
-BootstrapSampler = Callable[[int, int, int, torch.device, int | None], torch.Tensor]
 BranchSolver = Callable[..., AddBranchAndBoundOutcome | None]
 GridStepResolver = Callable[[float], int]
 

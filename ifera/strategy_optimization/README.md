@@ -715,6 +715,8 @@ The built-in metrics add 1 and clamp positive:
 - `sortino`: annualized return divided by annualized downside RMS deviation.
 - `return_over_add`: annualized return divided by percentage RMS drawdown,
   reusing allocation's ADD implementation.
+- `return_over_add_diff` divides annualized return by the RMS gap below
+  peak cumulative profit, assuming a fixed amount of risk per trade.
 
 For Sortino and return/ADD, negative numerators are left undivided. A tiny
 denominator floor keeps no-downside results finite. Compounded equity treats
@@ -743,6 +745,41 @@ The metric retains `return_over_add`'s undivided negative numerators, +1 shift,
 positive objective floor, compounded-equity accounting, and input dtype/device.
 An optional `annualization_periods=252` is captured by the factory. It can also
 be passed directly into `with_scarcity_penalty`.
+
+### Difference-based ADD
+
+Use either callable as `metric` in the strike or evolutionary optimizer.
+
+```python
+from ifera.strategy_optimization import (
+    return_over_add_diff,
+    return_over_add_diff_with_limit,
+)
+
+base_metric = return_over_add_diff
+limited_metric = return_over_add_diff_with_limit(add_limit=12.5)
+```
+
+Both accumulate the daily inputs starting at zero. Each day's gap equals
+the highest cumulative profit so far, including the initial zero, minus
+current cumulative profit. Idle days below a peak repeat the gap. A loss of
+`-100` costs one unit of trade risk (1R). Gaps can exceed 1R, and subsequent
+profits can close them. For example, `[20, -10, 0, 10]` yields cumulative
+profits `[20, 10, 10, 20]` and gaps `[0, 10, 10, 0]`.
+
+For nonnegative annualized return `A`, the score is
+`1 + A / max(RMS(gaps), floor)`. The base floor is `1e-6`. The limited
+factory takes a positive finite floor in the same units as the returns,
+where `100` means 1R. Above the floor, it uses the actual RMS without a
+penalty multiplier. Both versions leave negative numerators undivided,
+add one and clamp positive. Both accept `annualization_periods=252`.
+
+With a 10% drawdown budget and an 80% allocation cap, a fixed-risk sizing
+estimate gives `add_limit = 100 * 0.10 / 0.80 = 12.5` (0.125R). This floor
+limits the reward for very low drawdown. The allocator still checks the
+portfolio's compounded drawdown constraint.
+
+### Scarcity penalty
 
 Use `with_scarcity_penalty` to discourage metrics based on too few trades:
 

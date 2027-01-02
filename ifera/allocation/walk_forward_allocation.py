@@ -20,6 +20,7 @@ import torch
 
 from . import capital_allocation
 from . import portfolio_allocation as portfolio
+from ._bootstrap import resolve_block_size
 from ._capital_allocation_blocks import (
     Block,
     remap_block_list,
@@ -99,6 +100,8 @@ def walk_forward_capital_allocation_from_csv(
     CMGR_limit: float | None = None,  # pylint: disable=invalid-name
     unrealized_pnl_method: str = "linear",
     fees_per_leg: float = 0.0,
+    bootstrap_method: str = "iid",
+    bootstrap_block_size: int | None = None,
 ) -> portfolio.WalkForwardPortfolioAllocationResult:
     """Optimize rolling training windows and simulate allocations out of sample.
 
@@ -117,6 +120,14 @@ def walk_forward_capital_allocation_from_csv(
     concatenated out-of-sample returns. Historical ADD is reported; bootstrap
     ADD is intentionally omitted. Strategy returns and optimizer inputs use
     ``returns_dtype``, which defaults to ``polars.Float32``.
+
+    With ``bootstrap_on=True``, ``bootstrap_method="iid"`` samples independent
+    sessions by default. Use ``"calendar_week"`` for Monday-anchored blocks
+    of consecutive weeks or ``"stationary"`` for random-length blocks of
+    sessions. The positive integer ``bootstrap_block_size`` defaults to one
+    calendar week or a mean of five sessions respectively. IID accepts only
+    None or 1. Blocks wrap inside the training window and the final block is
+    trimmed to give exactly ``bootstrap_length`` sessions.
 
     ``fees_per_leg`` is a nonnegative per-contract, per-leg transaction fee.
     Returns are recomputed from P/L minus quantity-scaled fees, divided by Risk.
@@ -164,6 +175,7 @@ def walk_forward_capital_allocation_from_csv(
     changing supports could require early liquidation at unknown prices. Such
     combinations raise ValueError. CSV optimization supports these limits.
     """
+    resolve_block_size(bootstrap_method, bootstrap_block_size)
     training_count = _validate_week_count(training_weeks, "training_weeks", True)
     first_training_count = _validate_first_training_weeks(
         first_training_weeks, training_count
@@ -226,6 +238,8 @@ def walk_forward_capital_allocation_from_csv(
         bootstrap_on=bootstrap_on,
         bootstrap_runs=bootstrap_runs,
         bootstrap_length=bootstrap_length,
+        bootstrap_method=bootstrap_method,
+        bootstrap_block_size=bootstrap_block_size,
         percentile=percentile,
         max_total_allocation=max_total_allocation,
         refinement_runs=refinement_runs,
@@ -237,7 +251,7 @@ def walk_forward_capital_allocation_from_csv(
         CMGR_limit=CMGR_limit,
     )
     algorithm_counts: Counter[str] = Counter()
-    optimizer = _algorithm_tracking_optimizer(base_optimizer, algorithm_counts)
+    optimizer = _training_optimizer(base_optimizer, algorithm_counts, bootstrap_method)
     if selection_requested:
         fold_allocations = _selection_regime_allocations(
             synchronized_returns,
@@ -370,17 +384,27 @@ def _simulate_folds(
     return folds, combined, trade_results, weighted_allocations
 
 
-def _algorithm_tracking_optimizer(
+def _training_optimizer(
     optimizer: _AllocationOptimizer,
     algorithm_counts: Counter[str],
+    bootstrap_method: str,
 ) -> _AllocationOptimizer:
-    """Wrap an optimizer and count its selected algorithms without ADD reporting."""
+    """Use each training calendar for bootstrap and growth limits, and track algorithms."""
 
-    def tracked_optimizer(returns: torch.Tensor, **kwargs: object) -> torch.Tensor:
+    def tracked_optimizer(
+        returns: torch.Tensor, *, training_dates: pl.Series, **kwargs: object
+    ) -> torch.Tensor:
+        if bootstrap_method == "calendar_week":
+            kwargs["bootstrap_dates"] = training_dates.to_list()
         diagnostics = capital_allocation.CapitalAllocationDiagnostics(
             request_bootstrap_average_drawdown=False
         )
-        allocation = optimizer(returns, diagnostics=diagnostics, **kwargs)
+        allocation = optimizer(
+            returns,
+            diagnostics=diagnostics,
+            calendar_days=(training_dates.item(-1) - training_dates.item(0)).days + 1,
+            **kwargs,
+        )
         algorithm_counts[diagnostics.algorithm or "Custom/unknown optimizer"] += 1
         return allocation
 
@@ -423,9 +447,8 @@ def _ordinary_fold_allocations(
             training_blocks = ()
         calculated = optimizer(
             training.select(strategy_names).to_torch(),
+            training_dates=training["date"],
             block_list=list(training_blocks),
-            calendar_days=(training["date"].item(-1) - training["date"].item(0)).days
-            + 1,
             **(
                 {"position_model": training_model} if training_model is not None else {}
             ),
@@ -489,15 +512,12 @@ def _selection_regime_allocations(
         unit="fold",
     )
     for fold_index, discovered in progress:
-        training = (
-            _date_slice(
-                synchronized_returns,
-                discovered.window.training_start,
-                discovered.window.training_stop,
-            )
-            .select(strategy_names)
-            .to_torch()
+        training = _date_slice(
+            synchronized_returns,
+            discovered.window.training_start,
+            discovered.window.training_stop,
         )
+        training_returns = training.select(strategy_names).to_torch()
         supports_to_update = (
             supports if allocation_alpha > 0.0 or fold_index == 0 else ()
         )
@@ -505,7 +525,8 @@ def _selection_regime_allocations(
             target = _regime_target(
                 support,
                 discovered,
-                training,
+                training_returns,
+                training["date"],
                 optimizer,
             )
             applied_by_support[support] = _applied_allocation(
@@ -556,13 +577,12 @@ def _discover_support_regimes(
         )
         calculated = optimizer(
             training.select(strategy_names).to_torch(),
+            training_dates=training["date"],
             bootstrap_seed=bootstrap_seed,
             max_strategies=max_strategies,
             min_correlation=min_correlation,
             max_correlation=max_correlation,
             block_list=list(training_blocks),
-            calendar_days=(training["date"].item(-1) - training["date"].item(0)).days
-            + 1,
         )
         calculated = calculated.detach().clone()
         support = _allocation_support(calculated)
@@ -587,6 +607,7 @@ def _regime_target(
     support: _Support,
     discovered: _DiscoveredFold,
     training_returns: torch.Tensor,
+    training_dates: pl.Series,
     optimizer: _AllocationOptimizer,
 ) -> torch.Tensor:
     """Return one support's full-width target for a training fold."""
@@ -597,12 +618,9 @@ def _regime_target(
     try:
         subset_allocation = optimizer(
             training_returns[:, list(support)],
+            training_dates=training_dates,
             bootstrap_seed=discovered.bootstrap_seed,
             block_list=list(remap_block_list(discovered.block_list, support)),
-            calendar_days=(
-                discovered.training_end_date - discovered.training_start_date
-            ).days
-            + 1,
         )
     except ValueError as exc:
         raise ValueError(

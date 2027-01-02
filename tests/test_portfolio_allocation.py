@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime
 import math
+from collections.abc import Sequence
 from pathlib import Path
 
 import matplotlib
@@ -62,6 +63,9 @@ def _fixed_optimizer(
         objective: str = "kelly",
         CMGR_limit: float | None = None,
         calendar_days: int | None = None,
+        bootstrap_method: str = "iid",
+        bootstrap_block_size: int | None = None,
+        bootstrap_dates: Sequence[datetime.date] | None = None,
     ) -> torch.Tensor:
         if captured is not None:
             captured.update(
@@ -74,6 +78,9 @@ def _fixed_optimizer(
                     "bootstrap_on": bootstrap_on,
                     "bootstrap_runs": bootstrap_runs,
                     "bootstrap_length": bootstrap_length,
+                    "bootstrap_method": bootstrap_method,
+                    "bootstrap_block_size": bootstrap_block_size,
+                    "bootstrap_dates": bootstrap_dates,
                     "percentile": percentile,
                     "ADD_limit": ADD_limit,
                     "max_total_allocation": max_total_allocation,
@@ -189,6 +196,8 @@ def test_wrapper_aligns_nyse_sessions_and_forwards_optimizer_arguments(
         bootstrap_on=True,
         bootstrap_runs=17,
         bootstrap_length=23,
+        bootstrap_method="calendar_week",
+        bootstrap_block_size=1,
         percentile=12.5,
         ADD_limit=-0.15,
         max_total_allocation=1.5,
@@ -214,6 +223,8 @@ def test_wrapper_aligns_nyse_sessions_and_forwards_optimizer_arguments(
     assert captured["bootstrap_on"] is True
     assert captured["bootstrap_runs"] == 17
     assert captured["bootstrap_length"] == 23
+    assert captured["bootstrap_method"] == "calendar_week"
+    assert captured["bootstrap_block_size"] == 1
     assert captured["percentile"] == 12.5
     assert captured["ADD_limit"] == -0.15
     assert captured["max_total_allocation"] == 1.5
@@ -230,6 +241,9 @@ def test_wrapper_aligns_nyse_sessions_and_forwards_optimizer_arguments(
         datetime.date(2024, 12, 24),
         datetime.date(2024, 12, 26),
     ]
+    bootstrap_dates = captured["bootstrap_dates"]
+    assert isinstance(bootstrap_dates, Sequence)
+    assert list(bootstrap_dates) == result.daily_results["date"].to_list()
     assert result.daily_results["combined_return"].to_list() == pytest.approx(
         [0.075, 0.0, 0.05]
     )
@@ -289,14 +303,54 @@ def test_csv_wrapper_allows_omitting_grid_for_raw_kelly(
         _fixed_optimizer([0.5], captured),
     )
 
-    portfolio_allocation.find_optimal_capital_allocation_from_csv(
+    capital_allocation.find_optimal_capital_allocation_from_csv(
         "continuous_wrapper",
         alpha=0.0,
         device="cpu",
+        bootstrap_on=True,
         show_plot=False,
     )
 
     assert captured["grid_increment"] is None
+    assert captured["bootstrap_method"] == "iid"
+    assert captured["bootstrap_block_size"] is None
+
+
+@pytest.mark.parametrize("weight", [1.0, 0.5], ids=["raw_kelly", "add_limit"])
+def test_calendar_week_bootstrap_keeps_drawdown_across_blocks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, weight: float
+):
+    """One week of history makes both the winning weight and its ADD deterministic."""
+    directory = _portfolio_directory(tmp_path)
+    _write_strategy(
+        directory / "strategy.csv",
+        ["Jan 13, 2025 10:00am", "Jan 14, 2025 10:00am", "Jan 17, 2025 10:00am"],
+        [-10.0, 60.0, -10.0],
+    )
+    monkeypatch.setattr(settings, "DATA_FOLDER", str(tmp_path))
+
+    # Tuesday recovers the initial loss. Friday and the next Monday compound below that peak.
+    loss = weight * 0.10
+    two_losses = 1.0 - (1.0 - loss) ** 2
+    expected_add = -math.sqrt((2 * loss**2 + two_losses**2) / 6)
+    result = capital_allocation.find_optimal_capital_allocation_from_csv(
+        "portfolio",
+        alpha=0.0,
+        returns_dtype=pl.Float64,
+        device="cpu",
+        bootstrap_on=True,
+        bootstrap_runs=8,
+        bootstrap_length=6,
+        bootstrap_method="calendar_week",
+        bootstrap_block_size=1,
+        ADD_limit=None if weight == 1.0 else expected_add,
+        show_plot=False,
+    )
+
+    assert result.allocation.item() == pytest.approx(weight, abs=2e-6)
+    assert result.statistics.bootstrap_average_drawdown == pytest.approx(
+        expected_add, abs=2e-7
+    )
 
 
 def test_algorithm_report_lists_every_algorithm_and_call_count(

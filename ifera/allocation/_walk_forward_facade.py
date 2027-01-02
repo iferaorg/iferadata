@@ -46,8 +46,16 @@ def walk_forward_capital_allocation_from_csv(
     CMGR_limit: float | None = None,  # pylint: disable=invalid-name
     unrealized_pnl_method: str = "linear",
     fees_per_leg: float = 0.0,
+    bootstrap_method: str = "iid",
+    bootstrap_block_size: int | None = None,
 ) -> WalkForwardPortfolioAllocationResult:
-    """Run rolling portfolio optimization and report out-of-sample results."""
+    """Run rolling portfolio optimization and report out-of-sample results.
+
+    With bootstrap_on=True, set bootstrap_method to "iid" (default),
+    "calendar_week" or "stationary". The optional bootstrap_block_size counts
+    consecutive calendar weeks (default 1) or mean sessions per stationary
+    block (default 5). Sampling uses only the current fold's training dates.
+    """
     from .walk_forward_allocation import (  # pylint: disable=import-outside-toplevel
         walk_forward_capital_allocation_from_csv as run_walk_forward,
     )
@@ -87,4 +95,6 @@ def walk_forward_capital_allocation_from_csv(
         CMGR_limit=CMGR_limit,
         unrealized_pnl_method=unrealized_pnl_method,
         fees_per_leg=fees_per_leg,
+        bootstrap_method=bootstrap_method,
+        bootstrap_block_size=bootstrap_block_size,
     )

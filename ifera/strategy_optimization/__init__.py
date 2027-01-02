@@ -43,6 +43,8 @@ _LAZY_EXPORTS = {
     "sharpe": (".metrics", "sharpe"),
     "return_over_add": (".metrics", "return_over_add"),
     "return_over_add_with_limit": (".metrics", "return_over_add_with_limit"),
+    "return_over_add_diff": (".metrics", "return_over_add_diff"),
+    "return_over_add_diff_with_limit": (".metrics", "return_over_add_diff_with_limit"),
     "with_scarcity_penalty": (".metrics", "with_scarcity_penalty"),
 }
 

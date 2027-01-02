@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import torch
 
+from ._bootstrap import BootstrapSampler
 from ._capital_allocation_blocks import (
     AllocationBlocks,
     effective_portfolio_returns,
@@ -101,6 +102,7 @@ def finalize_continuous_diagnostics(
     bootstrap_seed: int | None,
     transposed_returns: torch.Tensor,
     clique_count: int,
+    sampler: BootstrapSampler,
     allocation_blocks: AllocationBlocks | None = None,
 ) -> torch.Tensor:
     """Optionally bootstrap the one continuous winner for report diagnostics."""
@@ -130,7 +132,7 @@ def finalize_continuous_diagnostics(
         bootstrap_runs_value,
         bootstrap_length_value,
     )
-    bootstrap_indices = sample_bootstrap_indices(
+    bootstrap_indices = sampler(
         time_count,
         bootstrap_runs_value,
         bootstrap_length_value,

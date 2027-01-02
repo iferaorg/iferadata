@@ -20,6 +20,7 @@ from tqdm.auto import tqdm  # pylint: disable=unused-import
 from ifera.settings import settings
 
 from . import capital_allocation
+from ._bootstrap import resolve_block_size
 from ._capital_allocation_blocks import Block
 from ._portfolio_blocking import build_block_list, parse_strategy_trade_legs
 from ._portfolio_returns import strategy_return_expression, validate_fees_per_leg
@@ -216,6 +217,8 @@ def find_optimal_capital_allocation_from_csv(
     CMGR_limit: float | None = None,  # pylint: disable=invalid-name
     unrealized_pnl_method: str = "linear",
     fees_per_leg: float = 0.0,
+    bootstrap_method: str = "iid",
+    bootstrap_block_size: int | None = None,
 ) -> PortfolioAllocationResult:
     """Optimize and report allocations for the CSV strategies in a portfolio.
 
@@ -264,6 +267,15 @@ def find_optimal_capital_allocation_from_csv(
         bootstrap_on: Whether ADD is calculated from bootstrapped paths.
         bootstrap_runs: Number of paths used by bootstrapped ADD.
         bootstrap_length: Fixed number of sessions in each bootstrap path.
+        bootstrap_method: "iid" draws independent sessions (default).
+            "calendar_week" draws consecutive Monday-anchored weeks with
+            replacement, retaining holiday-shortened and partial weeks.
+            "stationary" draws consecutive sessions with a random restart
+            probability of one divided by the mean block size per session.
+            Blocks wrap within the history and the last is trimmed to length.
+        bootstrap_block_size: Positive number of weeks for calendar_week
+            (default 1) or mean sessions for stationary (default 5). Supply
+            an integer or None. IID accepts only 1 or None.
         percentile: Pessimistic bootstrap ADD percentile, expressed in percent.
         max_total_allocation: Allocation cap for each overlapping strategy group.
             With position accounting, this instead caps reserved original risk
@@ -320,6 +332,7 @@ def find_optimal_capital_allocation_from_csv(
         ValueError: If a CSV is malformed or contains invalid observations.
             Also raised if no evaluated allocation satisfies the growth floor.
     """
+    resolve_block_size(bootstrap_method, bootstrap_block_size)
     annualization_value = _validate_annualization_periods(annualization_periods)
     risk_free_value = _validate_risk_free_rate(risk_free_rate)
     maximum, minimum_correlation, maximum_correlation = (
@@ -353,6 +366,13 @@ def find_optimal_capital_allocation_from_csv(
         bootstrap_on=bootstrap_on,
         bootstrap_runs=bootstrap_runs,
         bootstrap_length=bootstrap_length,
+        bootstrap_method=bootstrap_method,
+        bootstrap_block_size=bootstrap_block_size,
+        bootstrap_dates=(
+            synchronized_returns["date"].to_list()
+            if bootstrap_method == "calendar_week"
+            else None
+        ),
         percentile=percentile,
         max_total_allocation=max_total_allocation,
         refinement_runs=refinement_runs,

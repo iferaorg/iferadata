@@ -8,6 +8,8 @@ import torch
 from ifera.strategy_optimization.metrics import (
     annualized_return,
     return_over_add,
+    return_over_add_diff,
+    return_over_add_diff_with_limit,
     return_over_add_with_limit,
     sharpe,
     sortino,
@@ -42,6 +44,8 @@ def test_annualized_return_includes_nontrading_days():
         sharpe,
         return_over_add,
         return_over_add_with_limit(10.0, 1.0),
+        return_over_add_diff,
+        return_over_add_diff_with_limit(12.5),
     ],
 )
 def test_float32_metrics_retain_small_net_losses_after_offsetting_trades(metric):

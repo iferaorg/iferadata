@@ -15,6 +15,7 @@ from ._blocked_support_kelly import (
     blocked_returns_for_support,
     try_maximize_blocked_support_kelly,
 )
+from ._bootstrap import BootstrapSampler
 from ._capital_allocation_blocks import AllocationBlocks
 from ._capital_allocation_diagnostics import (
     CapitalAllocationDiagnostics,
@@ -29,7 +30,6 @@ from ._capital_allocation_memory import validate_bootstrap_diagnostic_memory
 from ._strategy_selection import StrategySelectionConstraints
 
 BootstrapCalculator = Callable[[torch.Tensor, torch.Tensor, float], torch.Tensor]
-BootstrapSampler = Callable[[int, int, int, torch.device, int | None], torch.Tensor]
 GridStepResolver = Callable[[float], int]
 
 
@@ -105,6 +105,7 @@ def try_blocked_fast_path(  # pylint: disable=too-many-arguments,too-many-locals
             bootstrap_seed,
             transposed_returns,
             len(maximal_cliques),
+            sampler,
             allocation_blocks,
         )
         return BlockedFastPathOutcome(

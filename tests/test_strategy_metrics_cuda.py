@@ -9,6 +9,7 @@ _METRICS = (
     ("annualized_return", "_annualized_return"),
     ("sortino", "_sortino"),
     ("return_over_add", "_return_over_add"),
+    ("return_over_add_diff", "_return_over_add_diff"),
 )
 
 

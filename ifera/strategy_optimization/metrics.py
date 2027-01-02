@@ -52,6 +52,16 @@ def _validate(returns: Tensor, annualization_periods: int) -> None:
     _validate_periods(annualization_periods)
 
 
+def _validate_add_limit(add_limit: float) -> float:
+    """Require a finite positive denominator floor in the metric's own units."""
+    if isinstance(add_limit, bool) or not isinstance(add_limit, Real):
+        raise TypeError("add_limit must be a real number")
+    limit = float(add_limit)
+    if not math.isfinite(limit) or limit <= 0.0:
+        raise ValueError("add_limit must be finite and positive")
+    return limit
+
+
 def _positive(value: Tensor) -> Tensor:
     """Shift a metric by one and keep overflow and losses finite and positive."""
     return torch.nan_to_num(
@@ -70,6 +80,17 @@ def _annualized_numerator(returns: Tensor, annualization_periods: int) -> Tensor
     return (returns.mean(dim=1, dtype=dtype) * annualization_periods).to(returns.dtype)
 
 
+def _positive_ratio(
+    numerator: Tensor, denominator: Tensor, floor: float = _MIN_OBJECTIVE
+) -> Tensor:
+    """Keep negative returns undivided so greater risk cannot improve a loss."""
+    return _positive(
+        torch.where(
+            numerator < 0.0, numerator, numerator / denominator.clamp_min(floor)
+        )
+    )
+
+
 def _annualized_return(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute annualized return without repeating the public input validation."""
     return _positive(_annualized_numerator(returns, annualization_periods))
@@ -81,26 +102,14 @@ def _sortino(returns: Tensor, annualization_periods: int) -> Tensor:
     denominator = returns.clamp_max(0.0).square().mean(dim=1).sqrt() * math.sqrt(
         annualization_periods
     )
-    return _positive(
-        torch.where(
-            numerator < 0.0,
-            numerator,
-            numerator / denominator.clamp_min(_MIN_OBJECTIVE),
-        )
-    )
+    return _positive_ratio(numerator, denominator)
 
 
 def _sharpe(returns: Tensor, annualization_periods: int) -> Tensor:
     """Compute Sharpe using only graph-compatible tensor arithmetic."""
     numerator = _annualized_numerator(returns, annualization_periods)
     denominator = returns.std(dim=1) * math.sqrt(annualization_periods)
-    return _positive(
-        torch.where(
-            numerator < 0.0,
-            numerator,
-            numerator / denominator.clamp_min(_MIN_OBJECTIVE),
-        )
-    )
+    return _positive_ratio(numerator, denominator)
 
 
 def _return_over_add(returns: Tensor, annualization_periods: int) -> Tensor:
@@ -129,13 +138,25 @@ def _return_over_add_with_limit(
         denominator = torch.where(
             denominator > add_limit, denominator * penalty_multiplier, denominator
         )
-    return _positive(
-        torch.where(
-            numerator < 0.0,
-            numerator,
-            numerator / denominator.clamp_min(add_limit),
-        )
+    return _positive_ratio(numerator, denominator, add_limit)
+
+
+def _return_over_add_diff(
+    returns: Tensor, annualization_periods: int, *, add_limit: float = _MIN_OBJECTIVE
+) -> Tensor:
+    """Measure RMS gaps below peak cumulative profit, including the initial zero."""
+    numerator = _annualized_numerator(returns, annualization_periods)
+    # Keep multi-loss gaps and their squares representable for half-precision inputs.
+    dtype = (
+        torch.float32
+        if returns.dtype in (torch.float16, torch.bfloat16)
+        else returns.dtype
     )
+    profit = returns.cumsum(dim=1, dtype=dtype)
+    peaks = profit.cummax(dim=1).values.clamp_min_(0.0)
+    gaps = peaks.sub_(profit)
+    denominator = gaps.square_().mean(dim=1).sqrt_().to(returns.dtype)
+    return _positive_ratio(numerator, denominator, add_limit)
 
 
 def _annualized_return_with_validity(
@@ -191,6 +212,16 @@ def _return_over_add_with_limit_with_validity(
     )
 
 
+def _return_over_add_diff_with_validity(
+    returns: Tensor, annualization_periods: int, *, add_limit: float = _MIN_OBJECTIVE
+) -> tuple[Tensor, Tensor]:
+    """Fuse the finite-input check with either difference-based ADD ratio."""
+    return (
+        _return_over_add_diff(returns, annualization_periods, add_limit=add_limit),
+        torch.isfinite(returns).all(),
+    )
+
+
 # Report invalid inputs with recoverable Python errors after the fused reduction.
 # The default graph-break policy permits eager fallback after many shape variants.
 _compiled_annualized_return = torch.compile(
@@ -201,6 +232,9 @@ _compiled_sharpe = torch.compile(_sharpe_with_validity, dynamic=True)
 _compiled_return_over_add = torch.compile(_return_over_add_with_validity, dynamic=True)
 _compiled_return_over_add_with_limit = torch.compile(
     _return_over_add_with_limit_with_validity, dynamic=True
+)
+_compiled_return_over_add_diff = torch.compile(
+    _return_over_add_diff_with_validity, dynamic=True
 )
 
 
@@ -282,16 +316,10 @@ def return_over_add_with_limit(
     numerators undivided, adds one, and clamps to a finite positive objective.
     Output dtype/device follow the input; the input is never modified.
     """
-    for name, value in (
-        ("add_limit", add_limit),
-        ("penalty_multiplier", penalty_multiplier),
-    ):
-        if isinstance(value, bool) or not isinstance(value, Real):
-            raise TypeError(f"{name} must be a real number")
-    limit = float(add_limit)
+    limit = _validate_add_limit(add_limit)
+    if isinstance(penalty_multiplier, bool) or not isinstance(penalty_multiplier, Real):
+        raise TypeError("penalty_multiplier must be a real number")
     multiplier = float(penalty_multiplier)
-    if not math.isfinite(limit) or limit <= 0.0:
-        raise ValueError("add_limit must be finite and positive")
     if not math.isfinite(multiplier) or multiplier < 1.0:
         raise ValueError("penalty_multiplier must be finite and at least 1")
     _validate_periods(annualization_periods)
@@ -306,6 +334,47 @@ def return_over_add_with_limit(
 
     def metric(returns: Tensor) -> Tensor:
         """Score a daily-return batch using the factory's fixed drawdown policy."""
+        return _compute_metric(returns, annualization_periods, eager, compiled)
+
+    return metric
+
+
+def return_over_add_diff(
+    returns: Tensor, *, annualization_periods: int = 252
+) -> Tensor:
+    """Return annualized arithmetic RoR divided by RMS drawdown in fixed risk units.
+
+    Accumulate daily RoR percentages starting at zero. Each day's drawdown is
+    the running peak minus cumulative profit, including idle days. A loss of
+    100 represents one full risk unit and subsequent gains can recover it.
+    The RMS denominator has a numerical floor of 1e-6 in input units. Negative
+    numerators stay undivided. Scores are shifted by one and clamped positive.
+    """
+    return _compute_metric(
+        returns,
+        annualization_periods,
+        _return_over_add_diff,
+        _compiled_return_over_add_diff,
+    )
+
+
+def return_over_add_diff_with_limit(
+    add_limit: float, *, annualization_periods: int = 252
+) -> Callable[[Tensor], Tensor]:
+    """Build a fixed-risk return/ADD metric with a minimum RMS denominator.
+
+    The positive finite floor uses the same units as the input, where 100 is
+    one trade's risk (1R). For example, 12.5 means 0.125R. For nonnegative
+    returns the ratio uses max(RMS gap, add_limit) with no additional penalty.
+    All other scoring rules match return_over_add_diff.
+    """
+    limit = _validate_add_limit(add_limit)
+    _validate_periods(annualization_periods)
+    eager = partial(_return_over_add_diff, add_limit=limit)
+    compiled = partial(_compiled_return_over_add_diff, add_limit=limit)
+
+    def metric(returns: Tensor) -> Tensor:
+        """Score a batch with the fixed minimum gap."""
         return _compute_metric(returns, annualization_periods, eager, compiled)
 
     return metric
